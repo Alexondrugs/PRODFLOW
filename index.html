@@ -7464,7 +7464,7 @@ initActLog();
 const PROD_SB_URL='https://lyxmcxthntrrlhccjtzt.supabase.co';
 const PROD_SB_KEY='sb_publishable_59Amx8-mxpSTBKd2SZOjgA_ht1n4c_1';
 const prodSb=window.supabase.createClient(PROD_SB_URL,PROD_SB_KEY);
-let prodAuthUser=null, prodOrgId=null, prodProfile=null, prodSyncBusy=false, prodSessionLoading=false;
+let prodAuthUser=null, prodOrgId=null, prodProfile=null, prodSyncBusy=false, prodSessionLoading=false, prodSyncTimer=null;
 function prodEsc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function prodAuthUi(){
   if(document.getElementById('prodflow-auth'))return;
@@ -7528,7 +7528,7 @@ async function prodStartSession(session){
   renderPage();prodAddInviteButton();
 }
 async function prodLoadDomainData(){
-  const tables=['production_programs','production_program_members','production_pilots','production_tasks','production_bookings','production_staff'];
+  const tables=['production_programs','production_program_members','production_pilots','production_tasks','production_bookings','production_staff','production_equipment'];
   const data={};
   for(const t of tables){const r=await prodSb.from(t).select('*').eq('organization_id',prodOrgId);if(r.error)throw r.error;data[t]=r.data||[];}
   if(data.production_programs.length===0){
@@ -7542,6 +7542,7 @@ async function prodLoadDomainData(){
   if(data.production_tasks.length===0){const rows=tasks.map(x=>({organization_id:prodOrgId,legacy_id:x.id,program_legacy_id:x.programId,pilot_legacy_id:x.pilotId||null,title:x.title,status:x.status,priority:x.priority,assignee_legacy_id:x.assignee,assigned_by_legacy_id:x.assignedBy,due_date:x.due||null,payload:x}));if(rows.length){const r=await prodSb.from('production_tasks').upsert(rows,{onConflict:'organization_id,legacy_id'});if(r.error)throw r.error;}}
   if(data.production_bookings.length===0){const rows=bookings.map(x=>({organization_id:prodOrgId,legacy_id:x.id,booking_date:x.date,status:x.status,program_legacy_id:x.programId,producer_legacy_id:x.producerId,operator_legacy_id:x.operatorId,driver_legacy_id:x.driverId,payload:x}));if(rows.length){const r=await prodSb.from('production_bookings').upsert(rows,{onConflict:'organization_id,legacy_id'});if(r.error)throw r.error;}}
   if(data.production_staff.length===0){const rows=DEMO_USERS.map(x=>{const {passport,...safe}=x;return {organization_id:prodOrgId,legacy_id:x.id,display_name:x.name,role:x.role,email:x.email,phone:x.phone,payload:safe};});if(rows.length){const r=await prodSb.from('production_staff').upsert(rows,{onConflict:'organization_id,legacy_id'});if(r.error)throw r.error;}}
+  if(data.production_equipment.length===0){const rows=EQUIPMENT_PARK.map(x=>({organization_id:prodOrgId,legacy_id:x.id,name:x.model||x.name||x.id,category:x.category||null,status:x.status||'available',payload:x}));if(rows.length){const r=await prodSb.from('production_equipment').upsert(rows,{onConflict:'organization_id,legacy_id'});if(r.error)throw r.error;}}
   const [pr,pm,pi,ta,bk]=await Promise.all([
     prodSb.from('production_programs').select('*').eq('organization_id',prodOrgId),
     prodSb.from('production_program_members').select('*').eq('organization_id',prodOrgId),
@@ -7559,6 +7560,8 @@ async function prodLoadDomainData(){
 async function prodPersistTasks(){if(!prodOrgId||prodSyncBusy)return;prodSyncBusy=true;try{const rows=tasks.map(x=>({organization_id:prodOrgId,legacy_id:String(x.id),program_legacy_id:x.programId||null,pilot_legacy_id:x.pilotId||null,title:x.title||'Без названия',status:x.status||'todo',priority:x.priority||'medium',assignee_legacy_id:x.assignee||null,assigned_by_legacy_id:x.assignedBy||null,due_date:x.due||null,payload:x,updated_at:new Date().toISOString()}));if(rows.length){const r=await prodSb.from('production_tasks').upsert(rows,{onConflict:'organization_id,legacy_id'});if(r.error)throw r.error;}}catch(e){console.error('PRODFLOW task sync:',e);toast('Не удалось сохранить задачи в базе: '+e.message,'error');}finally{prodSyncBusy=false;}}
 async function prodPersistProjects(){if(!prodOrgId)return;try{const rows=PROJECTS.map(x=>({organization_id:prodOrgId,legacy_id:String(x.id),name:x.name,status:x.status||'active',manager_legacy_id:x.manager||null,payload:x,updated_at:new Date().toISOString()}));if(rows.length){const r=await prodSb.from('production_pilots').upsert(rows,{onConflict:'organization_id,legacy_id'});if(r.error)throw r.error;}}catch(e){console.error('PRODFLOW project sync:',e);toast('Не удалось сохранить пилоты: '+e.message,'error');}}
 async function prodPersistBookings(){if(!prodOrgId)return;try{const rows=bookings.map(x=>({organization_id:prodOrgId,legacy_id:String(x.id),booking_date:x.date,status:x.status||'draft',program_legacy_id:x.programId||null,producer_legacy_id:x.producerId||null,operator_legacy_id:x.operatorId||null,driver_legacy_id:x.driverId||null,payload:x,updated_at:new Date().toISOString()}));if(rows.length){const r=await prodSb.from('production_bookings').upsert(rows,{onConflict:'organization_id,legacy_id'});if(r.error)throw r.error;}}catch(e){console.error('PRODFLOW booking sync:',e);toast('Не удалось сохранить заявки: '+e.message,'error');}}
+async function prodPersistEquipment(){if(!prodOrgId)return;try{const rows=EQUIPMENT_PARK.map(x=>({organization_id:prodOrgId,legacy_id:String(x.id),name:x.model||x.name||String(x.id),category:x.category||null,status:x.status||'available',payload:x,updated_at:new Date().toISOString()}));if(rows.length){const r=await prodSb.from('production_equipment').upsert(rows,{onConflict:'organization_id,legacy_id'});if(r.error)throw r.error;}}catch(e){console.error('PRODFLOW equipment sync:',e);toast('Не удалось сохранить парк техники: '+e.message,'error');}}
+function prodScheduleSync(){if(!prodOrgId)return;if(prodSyncTimer)clearTimeout(prodSyncTimer);prodSyncTimer=setTimeout(async()=>{await prodPersistTasks();await prodPersistProjects();await prodPersistBookings();await prodPersistEquipment();},900);}
 async function prodSignOut(){await prodSb.auth.signOut();location.reload();}
 async function prodAddInvite(){if(!prodOrgId||!['director','gen_producer','admin_head','admin','creator'].includes(currentUser.role))return;const email=prompt('Рабочая почта сотрудника:');if(!email)return;const staff=DEMO_USERS.filter(x=>x.email===email);const role=prompt('Роль: director, gen_producer, admin_head, admin, manager, producer, operator, driver, member, viewer',staff[0]?.role||'producer');if(!role)return;const r=await prodSb.rpc('create_staff_invite',{p_email:email,p_legacy_user_id:staff[0]?.id||'',p_app_role:role});if(r.error){alert(r.error.message);return;}const token=r.data;try{await navigator.clipboard.writeText(token);}catch(e){}alert('Приглашение создано. Код скопирован (если браузер разрешил копирование). Передайте сотруднику код и адрес PRODFLOW. Код действует 7 дней.');}
 function prodAddInviteButton(){const h=document.getElementById('header');if(!h)return;if(['director','gen_producer','admin_head','admin','creator'].includes(currentUser.role)&&!document.getElementById('prodflow-invite-btn')){const b=document.createElement('button');b.id='prodflow-invite-btn';b.textContent='Пригласить сотрудника';b.onclick=prodAddInvite;h.appendChild(b);}if(!document.getElementById('prodflow-signout-btn')){const o=document.createElement('button');o.id='prodflow-signout-btn';o.textContent='Выйти';o.style.cssText='border:1px solid var(--border);background:var(--bg2);color:var(--t1);border-radius:8px;padding:6px 10px;font-size:11px;cursor:pointer;margin-left:8px';o.onclick=prodSignOut;h.appendChild(o);}}
@@ -7573,6 +7576,7 @@ window.prodflowCreateInvite=prodAddInvite;
 
 // Cloud persistence hooks for existing user actions.
 const _prodSwitchUser=switchUser;switchUser=function(uid){if(String(uid)!==String(currentUser.id)){toast('Переключение демонстрационных аккаунтов отключено. Войдите под своей учётной записью.','error');return;}_prodSwitchUser(uid);};
+const _prodRenderPage=renderPage;renderPage=function(){_prodRenderPage();prodScheduleSync();};
 const _prodDropTask=dropTask;dropTask=function(e,status){_prodDropTask(e,status);prodPersistTasks();};
 const _prodSaveNewTask=saveNewTask;saveNewTask=function(){const n=tasks.length;_prodSaveNewTask();if(tasks.length!==n)prodPersistTasks();};
 const _prodSaveChatTask=saveChatTask;saveChatTask=function(){const n=tasks.length;_prodSaveChatTask();if(tasks.length!==n)prodPersistTasks();};
