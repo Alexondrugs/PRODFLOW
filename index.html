@@ -1270,7 +1270,7 @@ let arcLimit=50;
 function arcDefaultF(){ return {q:'',from:'',to:'',program:'all',op:'all',person:'all',reason:'all'}; }
 let arcF=arcDefaultF();
 
-const PROJECTS=[
+let PROJECTS=[
   {id:'p1',name:'Утро на канале',manager:'Елена Архипова',total:24,done:17,deadline:addDays(11),status:'active',accessUserIds:['u2','u3','u4']},
   {id:'p2',name:'Репортаж ЖКХ',manager:'Елена Архипова',total:9,done:2,deadline:addDays(21),status:'active',accessUserIds:['u2']},
   {id:'p3',name:'Юрист роста (сезон 2)',manager:'Дмитрий Соколов',total:15,done:15,deadline:addDays(-4),status:'done',accessUserIds:['u1']},
