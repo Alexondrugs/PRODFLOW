@@ -7513,15 +7513,15 @@ async function prodStartSession(session){
   prodSessionLoading=true;
   prodAuthUser=session.user;
   const pr=await prodSb.from('profiles').select('*').eq('id',session.user.id).single();
-  if(pr.error)throw pr.error;prodProfile=pr.data;
+  if(pr.error){prodSessionLoading=false;throw pr.error;}prodProfile=pr.data;
   const mem=await prodSb.from('organization_members').select('organization_id,role').eq('user_id',session.user.id).limit(1).single();
-  if(mem.error)throw mem.error;prodOrgId=mem.data.organization_id;prodOrgRole=mem.data.role;
+  if(mem.error){prodSessionLoading=false;throw mem.error;}prodOrgId=mem.data.organization_id;prodOrgRole=mem.data.role;
   const legacy=prodProfile.legacy_user_id;
   let user=legacy?DEMO_USERS.find(x=>x.id===legacy):null;
   if(!user){user={id:legacy||session.user.id,name:prodProfile.display_name||session.user.email,role:prodProfile.app_role||'member',email:session.user.email,color:'#7C8DA5',init:(prodProfile.display_name||session.user.email||'U').slice(0,2).toUpperCase()};DEMO_USERS.push(user);}
   else {user={...user,role:prodProfile.app_role||user.role,email:session.user.email};const i=DEMO_USERS.findIndex(x=>x.id===legacy);DEMO_USERS[i]=user;}
   currentUser=user;
-  try{await prodLoadDomainData();}catch(e){prodSessionLoading=false;throw e;}
+  try{await prodLoadDomainData();}catch(e){prodSessionLoading=false;prodOrgId=null;prodOrgRole=null;prodProfile=null;throw e;}
   prodSessionLoading=false;
   const gate=document.getElementById('prodflow-auth');if(gate)gate.style.display='none';
   const app=document.getElementById('app');if(app)app.style.display='';
