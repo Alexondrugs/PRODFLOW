@@ -639,6 +639,7 @@ html[data-theme="light"] .mv-step.cur i{background:rgba(255,255,255,.2);}
 #prodflow-auth .auth-error{font-size:12px;color:#ff9b9b;min-height:18px;margin-top:10px}
 #prodflow-auth .auth-logo{font-size:12px;letter-spacing:2px;color:#f15b2a;font-weight:800;margin-bottom:20px}
 #prodflow-invite-btn{border:1px solid var(--border);background:var(--bg2);color:var(--t1);border-radius:8px;padding:6px 10px;font-size:11px;cursor:pointer;margin-left:8px}
+#sidebar .role-dropdown{display:none!important}
 </style>
 <script>try{var _t=localStorage.getItem("prodflow-theme");if(_t==="light"||_t==="dark")document.documentElement.setAttribute("data-theme",_t)}catch(e){}</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -996,8 +997,8 @@ let EQUIPMENT_PARK=[
   {id:'eq13',category:'Дрон',          model:'DJI Air 3',         serial:'SN-AIR-001',  status:'written_off',location:'warehouse', notes:'Списан после аварии'},
 ];
 const EQ_STATUSES={
-  ok:          {label:'Рабочее',    color:'var(--teal)', bg:'var(--tealB)'},
-  repair:      {label:'На ремонте', color:'var(--amb)',  bg:'var(--ambB)'},  written_off: {label:'Списано',    color:'var(--t2)',   bg:'var(--bg3)'},
+  ok:          {label:'Рабочее',    color:'var(--teal)', bg:'var(--tealB)'},  repair:      {label:'На ремонте', color:'var(--amb)',  bg:'var(--ambB)'},
+  written_off: {label:'Списано',    color:'var(--t2)',   bg:'var(--bg3)'},
 };
 function getEqLocation(loc){
   if(!loc||loc==='warehouse') return {label:'Склад ТЖК', type:'warehouse'};
@@ -1995,8 +1996,8 @@ function opFreeLine(opId,date,excludeId){
 function opBusyTipHtml(opId,date,excludeId){
   const op=OPERATORS.find(o=>o.id===opId)||{name:opId};
   const off=getOpDayOff(opId,date), busy=getOpDayBusy(opId,date,excludeId);
-  const st={confirmed:'подтверждена',pending:'на утверждении'};
-  const rows=busy.map(x=>{const b=x.b,sp=x.sp;    const t=sp?`${sp.from}–${sp.to}`:(b.depTime?`выезд ${b.depTime}, время не указано`:'время не указано');
+  const st={confirmed:'подтверждена',pending:'на утверждении'};  const rows=busy.map(x=>{const b=x.b,sp=x.sp;
+    const t=sp?`${sp.from}–${sp.to}`:(b.depTime?`выезд ${b.depTime}, время не указано`:'время не указано');
     const det=(sp&&b.depTime&&b.motorS&&b.depTime<b.motorS)?`выезд ${b.depTime} → стоп-мотор ${b.motorE}`:(sp?`мотор ${b.motorS||sp.from}–${b.motorE}`:'');
     return`<div style="margin-bottom:7px"><div style="font-size:13px;font-weight:700;color:var(--red)">${t}</div>
       <div style="font-size:12px">${(b.event||'').slice(0,46)}</div>
@@ -2994,8 +2995,8 @@ function renderTasks(){
             ${iAmHead?badge('Вы руководитель','acc'):''}
             <span class="t2 fs12" style="margin-left:auto">${progTasks.length} задач</span>
           </div>
-          ${renderKanbanFor(progTasks,'kanban-'+p.id)}
-        </div>`;}).join('')  }`;
+          ${renderKanbanFor(progTasks,'kanban-'+p.id)}        </div>`;}).join('')
+  }`;
 }
 
 function renderTaskCard(t, seq){
@@ -3993,8 +3994,8 @@ function openShiftLog(opId,ds){
         :`<div class="flex gap8 items-center">
           <input class="inp" id="off-reason" placeholder="Причина (необязательно)" style="flex:1">
           <button class="btn btn-secondary btn-sm" onclick="submitDayOffFromModal('${opId}','${ds}')">${ico('tag',12)} Запросить</button>
-        </div>`
-      }    </div>`;
+        </div>`      }
+    </div>`;
     }
   }
 
@@ -4992,8 +4993,8 @@ function renderEquipment(){
 // Подвкладка «Комплекты»: что закреплено за каждым оператором и что он взял со склада
 function renderEquipKits(){
   const canM=canManageEquipment();
-  const all=OPERATORS.slice().sort((a,b)=>eqRu(a.name,b.name));
-  const ops=all.filter(o=>eqKitOp==='all'||eqKitOp===o.id);  const held=EQUIPMENT_PARK.filter(e=>String(e.location||'').startsWith('op:')).length;
+  const all=OPERATORS.slice().sort((a,b)=>eqRu(a.name,b.name));  const ops=all.filter(o=>eqKitOp==='all'||eqKitOp===o.id);
+  const held=EQUIPMENT_PARK.filter(e=>String(e.location||'').startsWith('op:')).length;
   const card=o=>{
     const items=EQUIPMENT_PARK.filter(e=>e.location==='op:'+o.id).sort(eqCmp);
     const taken=bookings.filter(b=>{const kk=bkKit(b,o.id);return kk&&!kk.returnedAt&&(kk.warehouse||[]).length;})
@@ -5991,8 +5992,8 @@ async function toggleRouteMap(id){
   if(el.style.display==='block'){ el.style.display='none'; return; }
   el.style.display='block'; el.innerHTML='<div class="t2 fs12" style="padding:14px">Загрузка карты…</div>';
   try{
-    await loadLeaflet();
-    const e=bookings.find(x=>x.id===id);    const pt=await geocode(e.address);
+    await loadLeaflet();    const e=bookings.find(x=>x.id===id);
+    const pt=await geocode(e.address);
     if(!MAPS.officeLL) MAPS.officeLL=await geocode(MAPS.office);
     if(!pt||!MAPS.officeLL) throw new Error('адрес не найден на карте');
     const r=await osrmRoute(pt,MAPS.officeLL,true);
@@ -6990,8 +6991,8 @@ function ebOpBoxHtml(bkId,selected){
   const chosen=sel==='none'?null:OPERATORS.find(o=>o.id===sel);
   const c=chosen?getOpConflict(chosen.id,date,rq.from,rq.to,bkId):null;
   const free=OPERATORS.filter(o=>o.id!==b.operatorId&&!getOpConflict(o.id,date,rq.from,rq.to,bkId));
-  const cur=OPERATORS.find(o=>o.id===b.operatorId);
-  let msg;  if(!chosen) msg='<span class="t2">Оператор не назначен — его можно подобрать позже.</span>';
+  const cur=OPERATORS.find(o=>o.id===b.operatorId);  let msg;
+  if(!chosen) msg='<span class="t2">Оператор не назначен — его можно подобрать позже.</span>';
   else if(c) msg=`<span style="color:var(--amb)">${ico('warn',13,'var(--amb)')} <b>${chosen.name}</b>: ${c.text}. Выберите свободного оператора, снимите оператора или измените дату/время.</span>`;
   else{const w=getOpFreeWindow(chosen.id,date,rq.from,rq.to,bkId);msg=`<span style="color:var(--teal)">${ico('check',13,'var(--teal)')} <b>${chosen.name}</b> свободен. Свободное окно оператора в этот день: ${w.from}–${w.to}.</span>`;}
   return`<div class="field-label mb6">ОПЕРАТОР</div>
@@ -7560,7 +7561,7 @@ async function prodPersistProjects(){if(!prodOrgId)return;try{const rows=PROJECT
 async function prodPersistBookings(){if(!prodOrgId)return;try{const rows=bookings.map(x=>({organization_id:prodOrgId,legacy_id:String(x.id),booking_date:x.date,status:x.status||'draft',program_legacy_id:x.programId||null,producer_legacy_id:x.producerId||null,operator_legacy_id:x.operatorId||null,driver_legacy_id:x.driverId||null,payload:x,updated_at:new Date().toISOString()}));if(rows.length){const r=await prodSb.from('production_bookings').upsert(rows,{onConflict:'organization_id,legacy_id'});if(r.error)throw r.error;}}catch(e){console.error('PRODFLOW booking sync:',e);toast('Не удалось сохранить заявки: '+e.message,'error');}}
 async function prodSignOut(){await prodSb.auth.signOut();location.reload();}
 async function prodAddInvite(){if(!prodOrgId||!['director','gen_producer','admin_head','admin','creator'].includes(currentUser.role))return;const email=prompt('Рабочая почта сотрудника:');if(!email)return;const staff=DEMO_USERS.filter(x=>x.email===email);const role=prompt('Роль: director, gen_producer, admin_head, admin, manager, producer, operator, driver, member, viewer',staff[0]?.role||'producer');if(!role)return;const r=await prodSb.rpc('create_staff_invite',{p_email:email,p_legacy_user_id:staff[0]?.id||'',p_app_role:role});if(r.error){alert(r.error.message);return;}const token=r.data;try{await navigator.clipboard.writeText(token);}catch(e){}alert('Приглашение создано. Код скопирован (если браузер разрешил копирование). Передайте сотруднику код и адрес PRODFLOW. Код действует 7 дней.');}
-function prodAddInviteButton(){if(document.getElementById('prodflow-invite-btn'))return;const h=document.getElementById('header');if(!h)return;const b=document.createElement('button');b.id='prodflow-invite-btn';b.textContent='Пригласить сотрудника';b.onclick=prodAddInvite;h.appendChild(b);}
+function prodAddInviteButton(){const h=document.getElementById('header');if(!h)return;if(['director','gen_producer','admin_head','admin','creator'].includes(currentUser.role)&&!document.getElementById('prodflow-invite-btn')){const b=document.createElement('button');b.id='prodflow-invite-btn';b.textContent='Пригласить сотрудника';b.onclick=prodAddInvite;h.appendChild(b);}if(!document.getElementById('prodflow-signout-btn')){const o=document.createElement('button');o.id='prodflow-signout-btn';o.textContent='Выйти';o.style.cssText='border:1px solid var(--border);background:var(--bg2);color:var(--t1);border-radius:8px;padding:6px 10px;font-size:11px;cursor:pointer;margin-left:8px';o.onclick=prodSignOut;h.appendChild(o);}}
 async function initProdflowAuth(){
   prodAuthUi();const app=document.getElementById('app');if(app)app.style.display='none';
   const gate=document.getElementById('prodflow-auth');gate.style.display='flex';
@@ -7571,6 +7572,7 @@ window.prodflowSignOut=prodSignOut;
 window.prodflowCreateInvite=prodAddInvite;
 
 // Cloud persistence hooks for existing user actions.
+const _prodSwitchUser=switchUser;switchUser=function(uid){if(String(uid)!==String(currentUser.id)){toast('Переключение демонстрационных аккаунтов отключено. Войдите под своей учётной записью.','error');return;}_prodSwitchUser(uid);};
 const _prodDropTask=dropTask;dropTask=function(e,status){_prodDropTask(e,status);prodPersistTasks();};
 const _prodSaveNewTask=saveNewTask;saveNewTask=function(){const n=tasks.length;_prodSaveNewTask();if(tasks.length!==n)prodPersistTasks();};
 const _prodSaveChatTask=saveChatTask;saveChatTask=function(){const n=tasks.length;_prodSaveChatTask();if(tasks.length!==n)prodPersistTasks();};
