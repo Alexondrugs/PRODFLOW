@@ -7474,38 +7474,45 @@ function prodAuthUi(){
   <label for="pf-password">Пароль</label><input id="pf-password" type="password" autocomplete="current-password" placeholder="Не менее 8 символов">
   <label for="pf-org">Название организации <span style="color:#7d8795">(только при первом запуске)</span></label><input id="pf-org" type="text" value="PRODFLOW" placeholder="Название компании">
   <label for="pf-invite">Код приглашения <span style="color:#7d8795">(для сотрудников)</span></label><input id="pf-invite" type="text" placeholder="Оставьте пустым для создания новой организации">
-  <button id="pf-submit" type="button">Войти / создать аккаунт</button><div class="auth-error" id="pf-error"></div>
+  <button id="pf-submit" type="button">Войти</button><button id="pf-reset" type="button" class="secondary" style="margin-top:8px;width:100%;background:transparent;border:1px solid var(--border);color:var(--t1);padding:10px;border-radius:8px;cursor:pointer">Забыли пароль?</button><div class="auth-error" id="pf-error"></div>
   <div class="auth-note">Регистрация первого пользователя создаёт отдельную организацию с правами владельца. Сотрудники присоединяются только по персональному приглашению. Пароли не хранятся в исходном коде.</div></div>`;
   document.body.appendChild(el);
   document.getElementById('pf-submit').onclick=prodAuthSubmit;
+  document.getElementById('pf-reset').onclick=prodAuthReset;
   document.getElementById('pf-password').addEventListener('keydown',e=>{if(e.key==='Enter')prodAuthSubmit();});
 }
 function prodAuthError(msg){const e=document.getElementById('pf-error');if(e)e.textContent=msg||'';}
 async function prodAuthSubmit(){
   const email=document.getElementById('pf-email').value.trim().toLowerCase();
   const password=document.getElementById('pf-password').value;
-  const orgName=document.getElementById('pf-org').value.trim()||'PRODFLOW';
   const invite=document.getElementById('pf-invite').value.trim();
   const btn=document.getElementById('pf-submit');
   if(!email||!password){prodAuthError('Введите почту и пароль.');return;}
-  btn.disabled=true;btn.textContent='Подключение…';prodAuthError('');
+  btn.disabled=true;btn.textContent='Вход…';prodAuthError('');
   try{
-    let result=await prodSb.auth.signInWithPassword({email,password});
+    const result=await prodSb.auth.signInWithPassword({email,password});
     if(result.error){
-      const sign=await prodSb.auth.signUp({email,password});
-      if(sign.error)throw sign.error;
-      if(!sign.data.session){prodAuthError('Аккаунт создан. Подтвердите почту по письму, затем войдите здесь.');return;}
-      result=sign;
+      if(/invalid login credentials/i.test(result.error.message||'')) throw new Error('Неверная почта или пароль. Проверьте раскладку или нажмите «Забыли пароль?».');
+      throw result.error;
     }
-    if(invite){const c=await prodSb.rpc('claim_staff_invite',{p_token:invite});if(c.error)throw c.error;}
-    else{
-      const mem=await prodSb.from('organization_members').select('organization_id,role').eq('user_id',result.data.user.id).limit(1).maybeSingle();
-      if(mem.error)throw mem.error;
-      if(!mem.data){const c=await prodSb.rpc('create_initial_organization',{org_name:orgName});if(c.error)throw c.error;}
+    if(invite){
+      const c=await prodSb.rpc('claim_staff_invite',{p_token:invite});
+      if(c.error)throw c.error;
     }
-    await prodStartSession(result.data.session|| (await prodSb.auth.getSession()).data.session);
+    await prodStartSession(result.data.session);
   }catch(e){prodAuthError(e.message||'Не удалось выполнить вход.');}
-  finally{btn.disabled=false;btn.textContent='Войти / создать аккаунт';}
+  finally{btn.disabled=false;btn.textContent='Войти';}
+}
+async function prodAuthReset(){
+  const email=document.getElementById('pf-email').value.trim().toLowerCase();
+  if(!email){prodAuthError('Сначала введите рабочую почту.');return;}
+  const btn=document.getElementById('pf-reset');btn.disabled=true;prodAuthError('');
+  try{
+    const r=await prodSb.auth.resetPasswordForEmail(email,{redirectTo:'https://alexondrugs.github.io/PRODFLOW/'});
+    if(r.error)throw r.error;
+    prodAuthError('Если для этой почты зарегистрирован аккаунт, отправлено письмо для сброса пароля. Проверьте входящие и папку «Спам».');
+  }catch(e){prodAuthError(e.message||'Не удалось отправить письмо для сброса пароля.');}
+  finally{btn.disabled=false;}
 }
 async function prodStartSession(session){
   if(prodSessionLoading||prodOrgId)return;
