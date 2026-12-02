@@ -7560,6 +7560,14 @@ async function prodStartSession(session){
     if(mem.error||!mem.data){prodSessionLoading=false;throw mem.error||new Error('Организация создана, но членство не найдено. Обновите страницу и войдите снова.');}
   }
   prodOrgId=mem.data.organization_id;prodOrgRole=mem.data.role;
+  if(prodOrgRole==='owner'){
+    const chosenRole=document.getElementById('pf-role')?.value;
+    if(chosenRole&&chosenRole!==prodProfile.app_role){
+      const roleUpdate=await prodSb.rpc('update_organization_owner_role',{selected_app_role:chosenRole});
+      if(roleUpdate.error){prodSessionLoading=false;throw roleUpdate.error;}
+      prodProfile={...prodProfile,app_role:chosenRole};
+    }
+  }
   const legacy=prodProfile.legacy_user_id;
   let user=legacy?DEMO_USERS.find(x=>x.id===legacy):null;
   if(!user){user={id:legacy||session.user.id,name:prodProfile.display_name||session.user.email,role:prodProfile.app_role||'member',email:session.user.email,color:'#7C8DA5',init:(prodProfile.display_name||session.user.email||'U').slice(0,2).toUpperCase()};DEMO_USERS.push(user);}
