@@ -7472,12 +7472,15 @@ function prodAuthUi(){
   el.innerHTML=`<div class="auth-card"><div class="auth-logo">PRODFLOW · PRODUCTION WORKSPACE</div><h1>Вход в систему</h1><p>Рабочее пространство видеопродакшна. Данные доступны только участникам вашей организации.</p>
   <label for="pf-email">Рабочая почта</label><input id="pf-email" type="email" autocomplete="email" placeholder="name@company.ru">
   <label for="pf-password">Пароль</label><input id="pf-password" type="password" autocomplete="current-password" placeholder="Не менее 8 символов">
-  <label for="pf-org">Название организации <span style="color:#7d8795">(только при первом запуске)</span></label><input id="pf-org" type="text" value="PRODFLOW" placeholder="Название компании">
-  <label for="pf-invite">Код приглашения <span style="color:#7d8795">(для сотрудников)</span></label><input id="pf-invite" type="text" placeholder="Оставьте пустым для создания новой организации">
-  <button id="pf-submit" type="button">Войти</button><button id="pf-reset" type="button" class="secondary" style="margin-top:8px;width:100%;background:transparent;border:1px solid var(--border);color:var(--t1);padding:10px;border-radius:8px;cursor:pointer">Забыли пароль?</button><div class="auth-error" id="pf-error"></div>
-  <div class="auth-note">Регистрация первого пользователя создаёт отдельную организацию с правами владельца. Сотрудники присоединяются только по персональному приглашению. Пароли не хранятся в исходном коде.</div></div>`;
+  <label for="pf-name">Ваше имя</label><input id="pf-name" type="text" autocomplete="name" placeholder="Имя и фамилия">
+  <label for="pf-role">Ваша должность в организации</label><select id="pf-role" class="inp"><option value="director">Директор</option><option value="gen_producer">Генеральный продюсер</option><option value="admin_head">Руководитель администрации</option><option value="admin">Администратор</option><option value="manager">Руководитель</option><option value="producer">Продюсер</option><option value="operator">Оператор</option><option value="driver">Водитель</option><option value="комплектовщик">Комплектовщик</option><option value="tech_head">Начальник комплектовщиков</option></select>
+  <label for="pf-org">Название организации</label><input id="pf-org" type="text" placeholder="Название компании">
+  <label for="pf-invite">Код приглашения <span style="color:#7d8795">(только для сотрудников)</span></label><input id="pf-invite" type="text" placeholder="Введите код, если вас пригласили">
+  <button id="pf-submit" type="button">Войти</button><button id="pf-signup" type="button" class="secondary" style="margin-top:8px;width:100%;background:transparent;border:1px solid var(--border);color:var(--t1);padding:10px;border-radius:8px;cursor:pointer">Создать аккаунт и организацию</button><button id="pf-reset" type="button" class="secondary" style="margin-top:8px;width:100%;background:transparent;border:1px solid var(--border);color:var(--t1);padding:10px;border-radius:8px;cursor:pointer">Забыли пароль?</button><div class="auth-error" id="pf-error"></div>
+  <div class="auth-note">Первый пользователь создаёт организацию и становится её владельцем. Он сам выбирает должность; выбранная должность определяет права в PRODFLOW. «Создатель организации» — владелец аккаунта, а не отдельная системная роль. Сотрудники входят по персональному приглашению.</div></div>`;
   document.body.appendChild(el);
   document.getElementById('pf-submit').onclick=prodAuthSubmit;
+  document.getElementById('pf-signup').onclick=prodAuthSignUp;
   document.getElementById('pf-reset').onclick=prodAuthReset;
   document.getElementById('pf-password').addEventListener('keydown',e=>{if(e.key==='Enter')prodAuthSubmit();});
 }
@@ -7503,6 +7506,27 @@ async function prodAuthSubmit(){
   }catch(e){prodAuthError(e.message||'Не удалось выполнить вход.');}
   finally{btn.disabled=false;btn.textContent='Войти';}
 }
+async function prodAuthSignUp(){
+  const email=document.getElementById('pf-email').value.trim().toLowerCase();
+  const password=document.getElementById('pf-password').value;
+  const name=document.getElementById('pf-name').value.trim();
+  const org=document.getElementById('pf-org').value.trim();
+  const role=document.getElementById('pf-role').value;
+  const btn=document.getElementById('pf-signup');
+  if(!email||!password||!name||!org){prodAuthError('Для создания аккаунта заполните почту, пароль, имя и название организации.');return;}
+  if(password.length<8){prodAuthError('Пароль должен содержать не менее 8 символов.');return;}
+  btn.disabled=true;btn.textContent='Создание аккаунта…';prodAuthError('');
+  try{
+    const r=await prodSb.auth.signUp({email,password,options:{data:{display_name:name},emailRedirectTo:'https://alexondrugs.github.io/PRODFLOW/'}});
+    if(r.error)throw r.error;
+    if(r.data.session){
+      await prodStartSession(r.data.session);
+    }else{
+      prodAuthError('Аккаунт создан. Подтвердите почту по ссылке из письма, затем вернитесь сюда и нажмите «Войти». Организация будет создана при первом входе с выбранной должностью.');
+    }
+  }catch(e){prodAuthError(e.message||'Не удалось создать аккаунт.');}
+  finally{btn.disabled=false;btn.textContent='Создать аккаунт и организацию';}
+}
 async function prodAuthReset(){
   const email=document.getElementById('pf-email').value.trim().toLowerCase();
   if(!email){prodAuthError('Сначала введите рабочую почту.');return;}
@@ -7519,10 +7543,23 @@ async function prodStartSession(session){
   if(!session?.user)throw new Error('Сессия не создана.');
   prodSessionLoading=true;
   prodAuthUser=session.user;
-  const pr=await prodSb.from('profiles').select('*').eq('id',session.user.id).single();
-  if(pr.error){prodSessionLoading=false;throw pr.error;}prodProfile=pr.data;
-  const mem=await prodSb.from('organization_members').select('organization_id,role').eq('user_id',session.user.id).limit(1).single();
-  if(mem.error){prodSessionLoading=false;throw mem.error;}prodOrgId=mem.data.organization_id;prodOrgRole=mem.data.role;
+  const pr=await prodSb.from('profiles').select('*').eq('id',session.user.id).maybeSingle();
+  if(pr.error){prodSessionLoading=false;throw pr.error;}
+  prodProfile=pr.data||{id:session.user.id,display_name:session.user.user_metadata?.display_name||session.user.email,app_role:'member',legacy_user_id:null};
+  let mem=await prodSb.from('organization_members').select('organization_id,role').eq('user_id',session.user.id).limit(1).maybeSingle();
+  if(mem.error){prodSessionLoading=false;throw mem.error;}
+  if(!mem.data){
+    const orgName=document.getElementById('pf-org')?.value.trim();
+    const selectedRole=document.getElementById('pf-role')?.value||'director';
+    const founderName=document.getElementById('pf-name')?.value.trim()||prodProfile.display_name||session.user.email;
+    if(!orgName){prodSessionLoading=false;throw new Error('Для первого входа укажите название организации.');}
+    const created=await prodSb.rpc('create_initial_organization',{org_name:orgName,selected_app_role:selectedRole,founder_name:founderName});
+    if(created.error){prodSessionLoading=false;throw created.error;}
+    prodProfile={...(prodProfile||{}),display_name:founderName,app_role:selectedRole,legacy_user_id:null};
+    mem=await prodSb.from('organization_members').select('organization_id,role').eq('user_id',session.user.id).limit(1).maybeSingle();
+    if(mem.error||!mem.data){prodSessionLoading=false;throw mem.error||new Error('Организация создана, но членство не найдено. Обновите страницу и войдите снова.');}
+  }
+  prodOrgId=mem.data.organization_id;prodOrgRole=mem.data.role;
   const legacy=prodProfile.legacy_user_id;
   let user=legacy?DEMO_USERS.find(x=>x.id===legacy):null;
   if(!user){user={id:legacy||session.user.id,name:prodProfile.display_name||session.user.email,role:prodProfile.app_role||'member',email:session.user.email,color:'#7C8DA5',init:(prodProfile.display_name||session.user.email||'U').slice(0,2).toUpperCase()};DEMO_USERS.push(user);}
