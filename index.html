@@ -7464,7 +7464,7 @@ initActLog();
 const PROD_SB_URL='https://lyxmcxthntrrlhccjtzt.supabase.co';
 const PROD_SB_KEY='sb_publishable_59Amx8-mxpSTBKd2SZOjgA_ht1n4c_1';
 const prodSb=window.supabase.createClient(PROD_SB_URL,PROD_SB_KEY);
-let prodAuthUser=null, prodOrgId=null, prodProfile=null, prodSyncBusy=false, prodSessionLoading=false, prodSyncTimer=null;
+let prodAuthUser=null, prodOrgId=null, prodOrgRole=null, prodProfile=null, prodSyncBusy=false, prodSessionLoading=false, prodSyncTimer=null;
 function prodEsc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function prodAuthUi(){
   if(document.getElementById('prodflow-auth'))return;
@@ -7515,7 +7515,7 @@ async function prodStartSession(session){
   const pr=await prodSb.from('profiles').select('*').eq('id',session.user.id).single();
   if(pr.error)throw pr.error;prodProfile=pr.data;
   const mem=await prodSb.from('organization_members').select('organization_id,role').eq('user_id',session.user.id).limit(1).single();
-  if(mem.error)throw mem.error;prodOrgId=mem.data.organization_id;
+  if(mem.error)throw mem.error;prodOrgId=mem.data.organization_id;prodOrgRole=mem.data.role;
   const legacy=prodProfile.legacy_user_id;
   let user=legacy?DEMO_USERS.find(x=>x.id===legacy):null;
   if(!user){user={id:legacy||session.user.id,name:prodProfile.display_name||session.user.email,role:prodProfile.app_role||'member',email:session.user.email,color:'#7C8DA5',init:(prodProfile.display_name||session.user.email||'U').slice(0,2).toUpperCase()};DEMO_USERS.push(user);}
@@ -7531,6 +7531,8 @@ async function prodLoadDomainData(){
   const tables=['production_programs','production_program_members','production_pilots','production_tasks','production_bookings','production_staff','production_equipment'];
   const data={};
   for(const t of tables){const r=await prodSb.from(t).select('*').eq('organization_id',prodOrgId);if(r.error)throw r.error;data[t]=r.data||[];}
+  const canSeed=['owner','admin'].includes(prodOrgRole);
+  if(canSeed){
   if(data.production_programs.length===0){
     const rows=PROGRAMS.map(x=>({organization_id:prodOrgId,legacy_id:x.id,name:x.name,slug:x.slug,description:x.description,status:x.status,payload:x}));
     if(rows.length){const r=await prodSb.from('production_programs').upsert(rows,{onConflict:'organization_id,legacy_id'});if(r.error)throw r.error;}
@@ -7543,6 +7545,7 @@ async function prodLoadDomainData(){
   if(data.production_bookings.length===0){const rows=bookings.map(x=>({organization_id:prodOrgId,legacy_id:x.id,booking_date:x.date,status:x.status,program_legacy_id:x.programId,producer_legacy_id:x.producerId,operator_legacy_id:x.operatorId,driver_legacy_id:x.driverId,payload:x}));if(rows.length){const r=await prodSb.from('production_bookings').upsert(rows,{onConflict:'organization_id,legacy_id'});if(r.error)throw r.error;}}
   if(data.production_staff.length===0){const rows=DEMO_USERS.map(x=>{const {passport,...safe}=x;return {organization_id:prodOrgId,legacy_id:x.id,display_name:x.name,role:x.role,email:x.email,phone:x.phone,payload:safe};});if(rows.length){const r=await prodSb.from('production_staff').upsert(rows,{onConflict:'organization_id,legacy_id'});if(r.error)throw r.error;}}
   if(data.production_equipment.length===0){const rows=EQUIPMENT_PARK.map(x=>({organization_id:prodOrgId,legacy_id:x.id,name:x.model||x.name||x.id,category:x.category||null,status:x.status||'available',payload:x}));if(rows.length){const r=await prodSb.from('production_equipment').upsert(rows,{onConflict:'organization_id,legacy_id'});if(r.error)throw r.error;}}
+  }
   const [pr,pm,pi,ta,bk]=await Promise.all([
     prodSb.from('production_programs').select('*').eq('organization_id',prodOrgId),
     prodSb.from('production_program_members').select('*').eq('organization_id',prodOrgId),
@@ -7551,11 +7554,11 @@ async function prodLoadDomainData(){
     prodSb.from('production_bookings').select('*').eq('organization_id',prodOrgId)
   ]);
   for(const r of [pr,pm,pi,ta,bk])if(r.error)throw r.error;
-  if(pr.data.length)PROGRAMS=pr.data.map(x=>x.payload&&Object.keys(x.payload).length?x.payload:{id:x.legacy_id,name:x.name,slug:x.slug,description:x.description,status:x.status});
-  if(pm.data.length)PROGRAM_MEMBERS=pm.data.map(x=>x.payload&&Object.keys(x.payload).length?x.payload:{id:x.id,programId:x.payload?.program_legacy_id,userId:x.user_legacy_id,position:x.position,status:x.status});
-  if(pi.data.length)PROJECTS=pi.data.map(x=>x.payload&&Object.keys(x.payload).length?x.payload:{id:x.legacy_id,name:x.name,status:x.status,manager:x.manager_legacy_id});
-  if(ta.data.length)tasks=ta.data.map(x=>x.payload&&Object.keys(x.payload).length?x.payload:{id:x.legacy_id,title:x.title,status:x.status,priority:x.priority,programId:x.program_legacy_id,assignee:x.assignee_legacy_id,assignedBy:x.assigned_by_legacy_id,due:x.due_date});
-  if(bk.data.length)bookings=bk.data.map(x=>x.payload&&Object.keys(x.payload).length?x.payload:{id:x.legacy_id,date:x.booking_date,status:x.status,programId:x.program_legacy_id,producerId:x.producer_legacy_id,operatorId:x.operator_legacy_id,driverId:x.driver_legacy_id});
+  PROGRAMS=pr.data.map(x=>x.payload&&Object.keys(x.payload).length?x.payload:{id:x.legacy_id,name:x.name,slug:x.slug,description:x.description,status:x.status});
+  PROGRAM_MEMBERS=pm.data.map(x=>x.payload&&Object.keys(x.payload).length?x.payload:{id:x.id,programId:x.payload?.program_legacy_id,userId:x.user_legacy_id,position:x.position,status:x.status});
+  PROJECTS=pi.data.map(x=>x.payload&&Object.keys(x.payload).length?x.payload:{id:x.legacy_id,name:x.name,status:x.status,manager:x.manager_legacy_id});
+  tasks=ta.data.map(x=>x.payload&&Object.keys(x.payload).length?x.payload:{id:x.legacy_id,title:x.title,status:x.status,priority:x.priority,programId:x.program_legacy_id,assignee:x.assignee_legacy_id,assignedBy:x.assigned_by_legacy_id,due:x.due_date});
+  bookings=bk.data.map(x=>x.payload&&Object.keys(x.payload).length?x.payload:{id:x.legacy_id,date:x.booking_date,status:x.status,programId:x.program_legacy_id,producerId:x.producer_legacy_id,operatorId:x.operator_legacy_id,driverId:x.driver_legacy_id});
 }
 async function prodPersistTasks(){if(!prodOrgId||prodSyncBusy)return;prodSyncBusy=true;try{const rows=tasks.map(x=>({organization_id:prodOrgId,legacy_id:String(x.id),program_legacy_id:x.programId||null,pilot_legacy_id:x.pilotId||null,title:x.title||'Без названия',status:x.status||'todo',priority:x.priority||'medium',assignee_legacy_id:x.assignee||null,assigned_by_legacy_id:x.assignedBy||null,due_date:x.due||null,payload:x,updated_at:new Date().toISOString()}));if(rows.length){const r=await prodSb.from('production_tasks').upsert(rows,{onConflict:'organization_id,legacy_id'});if(r.error)throw r.error;}}catch(e){console.error('PRODFLOW task sync:',e);toast('Не удалось сохранить задачи в базе: '+e.message,'error');}finally{prodSyncBusy=false;}}
 async function prodPersistProjects(){if(!prodOrgId)return;try{const rows=PROJECTS.map(x=>({organization_id:prodOrgId,legacy_id:String(x.id),name:x.name,status:x.status||'active',manager_legacy_id:x.manager||null,payload:x,updated_at:new Date().toISOString()}));if(rows.length){const r=await prodSb.from('production_pilots').upsert(rows,{onConflict:'organization_id,legacy_id'});if(r.error)throw r.error;}}catch(e){console.error('PRODFLOW project sync:',e);toast('Не удалось сохранить пилоты: '+e.message,'error');}}
