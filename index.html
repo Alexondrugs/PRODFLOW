@@ -626,8 +626,22 @@ html[data-theme="light"] .mv-step.cur i{background:rgba(255,255,255,.2);}
 .mm-node2 small{opacity:.65;font-size:11px;}
 .mm-node2 b{font-size:13px;line-height:1.2;}
 .mm-handle{position:absolute;right:-9px;top:50%;transform:translateY(-50%);width:16px;height:16px;border-radius:50%;background:var(--acc);border:2px solid var(--bg1);cursor:crosshair;}
+
+#prodflow-auth{position:fixed;inset:0;z-index:99999;background:#101319;color:#f5f6f8;display:none;align-items:center;justify-content:center;padding:22px;font-family:Inter,system-ui,sans-serif}
+#prodflow-auth .auth-card{width:min(440px,100%);background:#1b2029;border:1px solid #303846;border-radius:18px;padding:26px;box-shadow:0 24px 80px rgba(0,0,0,.42)}
+#prodflow-auth h1{font-size:25px;margin:0 0 7px;font-weight:750;letter-spacing:-.6px}
+#prodflow-auth p{font-size:13px;color:#aab3c1;line-height:1.55;margin:0 0 20px}
+#prodflow-auth label{display:block;font-size:12px;color:#b9c1cd;margin:12px 0 6px}
+#prodflow-auth input{width:100%;height:42px;border-radius:9px;border:1px solid #3b4656;background:#111720;color:#fff;padding:0 12px;outline:none}
+#prodflow-auth input:focus{border-color:#f15b2a}
+#prodflow-auth button{border:0;border-radius:9px;padding:11px 15px;background:#f15b2a;color:#fff;font-weight:700;cursor:pointer;width:100%;margin-top:16px}
+#prodflow-auth .auth-note{font-size:11px;color:#8792a2;margin-top:16px}
+#prodflow-auth .auth-error{font-size:12px;color:#ff9b9b;min-height:18px;margin-top:10px}
+#prodflow-auth .auth-logo{font-size:12px;letter-spacing:2px;color:#f15b2a;font-weight:800;margin-bottom:20px}
+#prodflow-invite-btn{border:1px solid var(--border);background:var(--bg2);color:var(--t1);border-radius:8px;padding:6px 10px;font-size:11px;cursor:pointer;margin-left:8px}
 </style>
 <script>try{var _t=localStorage.getItem("prodflow-theme");if(_t==="light"||_t==="dark")document.documentElement.setAttribute("data-theme",_t)}catch(e){}</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
 <div id="app">
@@ -983,8 +997,7 @@ let EQUIPMENT_PARK=[
 ];
 const EQ_STATUSES={
   ok:          {label:'Рабочее',    color:'var(--teal)', bg:'var(--tealB)'},
-  repair:      {label:'На ремонте', color:'var(--amb)',  bg:'var(--ambB)'},
-  written_off: {label:'Списано',    color:'var(--t2)',   bg:'var(--bg3)'},
+  repair:      {label:'На ремонте', color:'var(--amb)',  bg:'var(--ambB)'},  written_off: {label:'Списано',    color:'var(--t2)',   bg:'var(--bg3)'},
 };
 function getEqLocation(loc){
   if(!loc||loc==='warehouse') return {label:'Склад ТЖК', type:'warehouse'};
@@ -997,7 +1010,8 @@ function getEqLocation(loc){
 function deny(ok,msg){ if(!ok) toast(msg||'Недостаточно прав','error'); return !ok; }
 function canEditBookingId(id){ const b=bookings.find(x=>x.id===id); return !!b&&(isFullAccess(currentUser.role)||b.producerId===currentUser.id); }
 // (права руководителя программы на оператора, водителя и аккредитацию отозваны: только просмотр)
-function canManageDriverId(id){ return isFullAccess(currentUser.role); }function canConfirmAccrId(id){ return isFullAccess(currentUser.role); }
+function canManageDriverId(id){ return isFullAccess(currentUser.role); }
+function canConfirmAccrId(id){ return isFullAccess(currentUser.role); }
 function canAssignOpId(id){ const b=bookings.find(x=>x.id===id); return !!b&&(isFullAccess(currentUser.role)||(currentUser.role==='producer'&&b.producerId===currentUser.id&&b.status!=='confirmed')); }
 function myOpId(){ return (OPERATORS.find(o=>o.name===currentUser.name)||{}).id; }
 function canActForOp(opId){ return isAdminRole(currentUser.role)||(currentUser.role==='operator'&&opId===myOpId()); }
@@ -1982,8 +1996,7 @@ function opBusyTipHtml(opId,date,excludeId){
   const op=OPERATORS.find(o=>o.id===opId)||{name:opId};
   const off=getOpDayOff(opId,date), busy=getOpDayBusy(opId,date,excludeId);
   const st={confirmed:'подтверждена',pending:'на утверждении'};
-  const rows=busy.map(x=>{const b=x.b,sp=x.sp;
-    const t=sp?`${sp.from}–${sp.to}`:(b.depTime?`выезд ${b.depTime}, время не указано`:'время не указано');
+  const rows=busy.map(x=>{const b=x.b,sp=x.sp;    const t=sp?`${sp.from}–${sp.to}`:(b.depTime?`выезд ${b.depTime}, время не указано`:'время не указано');
     const det=(sp&&b.depTime&&b.motorS&&b.depTime<b.motorS)?`выезд ${b.depTime} → стоп-мотор ${b.motorE}`:(sp?`мотор ${b.motorS||sp.from}–${b.motorE}`:'');
     return`<div style="margin-bottom:7px"><div style="font-size:13px;font-weight:700;color:var(--red)">${t}</div>
       <div style="font-size:12px">${(b.event||'').slice(0,46)}</div>
@@ -1996,7 +2009,8 @@ function opBusyTipHtml(opId,date,excludeId){
 let _opTipTimer=null;
 function showOpBusyTip(anchor,opId,date,excludeId){
   hideFreeOpsTooltip();
-  const tip=document.createElement('div');  tip.id='free-ops-tip';
+  const tip=document.createElement('div');
+  tip.id='free-ops-tip';
   tip.style.cssText='position:fixed;z-index:9999;background:var(--pop-solid);color:var(--t0);border:1px solid var(--border);border-radius:10px;padding:10px 14px;box-shadow:0 8px 30px rgba(0,0,0,.4);max-width:290px;pointer-events:none';
   tip.innerHTML=opBusyTipHtml(opId,date,excludeId);
   document.body.appendChild(tip);
@@ -2981,8 +2995,7 @@ function renderTasks(){
             <span class="t2 fs12" style="margin-left:auto">${progTasks.length} задач</span>
           </div>
           ${renderKanbanFor(progTasks,'kanban-'+p.id)}
-        </div>`;}).join('')
-  }`;
+        </div>`;}).join('')  }`;
 }
 
 function renderTaskCard(t, seq){
@@ -2995,7 +3008,8 @@ function renderTaskCard(t, seq){
     style="border-left:3px solid ${pc};${isMyTask?'box-shadow:0 0 0 1.5px var(--acc),0 2px 12px rgba(255,90,31,.10);':''}">
     <div class="flex items-center justify-between mb4">
       ${seq?`<span class="mono t2" style="font-size:10px;font-weight:700">№${seq}</span>`:''}
-      ${isMyTask?`<span style="font-size:9.5px;font-weight:700;color:var(--acc);letter-spacing:.4px">МОЯ ЗАДАЧА</span>`:''}    </div>
+      ${isMyTask?`<span style="font-size:9.5px;font-weight:700;color:var(--acc);letter-spacing:.4px">МОЯ ЗАДАЧА</span>`:''}
+    </div>
     <div class="fw600 fs13 mb6" style="line-height:1.35">${t.title}${chgIcon('task',t.id)}</div>
     <div class="flex items-center gap6 mb7">
       <span style="font-size:10px;background:var(--bg3);color:var(--t2);border-radius:4px;padding:1px 6px">${prog?prog.slug:''}</span>
@@ -3980,8 +3994,7 @@ function openShiftLog(opId,ds){
           <input class="inp" id="off-reason" placeholder="Причина (необязательно)" style="flex:1">
           <button class="btn btn-secondary btn-sm" onclick="submitDayOffFromModal('${opId}','${ds}')">${ico('tag',12)} Запросить</button>
         </div>`
-      }
-    </div>`;
+      }    </div>`;
     }
   }
 
@@ -3994,7 +4007,8 @@ function openShiftLog(opId,ds){
       ${bk?`<div class="teal fs12 mt4 flex items-center gap4">${ico('camera',12,'var(--teal)')} Съёмка: ${bk.event}</div>`:''}
     </div>
     ${dayOffActive?'':`
-    <div class="grid-2 mb12">      <div class="field"><label class="field-label">Начало работы</label><input type="time" class="inp" id="sl-start" value="${defStart}" oninput="updateShiftPreview()"></div>
+    <div class="grid-2 mb12">
+      <div class="field"><label class="field-label">Начало работы</label><input type="time" class="inp" id="sl-start" value="${defStart}" oninput="updateShiftPreview()"></div>
       <div class="field"><label class="field-label">Конец работы</label><input type="time" class="inp" id="sl-end" value="${defEnd}" oninput="updateShiftPreview()"></div>
     </div>
     <div id="sl-preview" style="background:var(--bg2);border-radius:8px;padding:12px;margin-bottom:4px">
@@ -4979,8 +4993,7 @@ function renderEquipment(){
 function renderEquipKits(){
   const canM=canManageEquipment();
   const all=OPERATORS.slice().sort((a,b)=>eqRu(a.name,b.name));
-  const ops=all.filter(o=>eqKitOp==='all'||eqKitOp===o.id);
-  const held=EQUIPMENT_PARK.filter(e=>String(e.location||'').startsWith('op:')).length;
+  const ops=all.filter(o=>eqKitOp==='all'||eqKitOp===o.id);  const held=EQUIPMENT_PARK.filter(e=>String(e.location||'').startsWith('op:')).length;
   const card=o=>{
     const items=EQUIPMENT_PARK.filter(e=>e.location==='op:'+o.id).sort(eqCmp);
     const taken=bookings.filter(b=>{const kk=bkKit(b,o.id);return kk&&!kk.returnedAt&&(kk.warehouse||[]).length;})
@@ -4993,7 +5006,8 @@ function renderEquipKits(){
       ${items.length?`<div class="flex flex-col gap6">${items.map(e=>{const st=EQ_STATUSES[e.status]||EQ_STATUSES.ok;return `<div class="flex items-center" style="background:var(--bg3);border-radius:6px;padding:6px 10px;gap:8px">
         <span class="fs12 fw600" style="min-width:92px">${e.category}</span>
         <span class="fs12" style="flex:1">${e.model} <span class="t2 fs11 mono">${e.serial}</span></span>
-        <span style="font-size:10px;font-weight:700;color:${st.color}">${st.label}</span>        ${canM?`<button class="btn btn-ghost btn-sm" title="Переместить" onclick="openMoveEquipmentModal('${e.id}')">${ico('users',11)}</button><button class="btn btn-ghost btn-sm" title="Изменить" onclick="openEditEquipmentModal('${e.id}')">${ico('edit',11)}</button>`:''}
+        <span style="font-size:10px;font-weight:700;color:${st.color}">${st.label}</span>
+        ${canM?`<button class="btn btn-ghost btn-sm" title="Переместить" onclick="openMoveEquipmentModal('${e.id}')">${ico('users',11)}</button><button class="btn btn-ghost btn-sm" title="Изменить" onclick="openEditEquipmentModal('${e.id}')">${ico('edit',11)}</button>`:''}
       </div>`;}).join('')}</div>`:`<div class="t2 fs12">За оператором ничего не закреплено</div>`}
       ${taken.length?`<div class="field-label mt12 mb6">ВЗЯТО СО СКЛАДА НА СЪЁМКИ</div><div class="flex flex-col gap6">${taken.map(b=>{const iv=kitInterval(b);return `<div style="background:var(--bg2);border-radius:6px;padding:7px 10px">
         <div class="fs12 fw600">${arcDMY(b.date)} · ${b.title||''} · ${arcEsc(b.event||'')}</div>
@@ -5978,8 +5992,7 @@ async function toggleRouteMap(id){
   el.style.display='block'; el.innerHTML='<div class="t2 fs12" style="padding:14px">Загрузка карты…</div>';
   try{
     await loadLeaflet();
-    const e=bookings.find(x=>x.id===id);
-    const pt=await geocode(e.address);
+    const e=bookings.find(x=>x.id===id);    const pt=await geocode(e.address);
     if(!MAPS.officeLL) MAPS.officeLL=await geocode(MAPS.office);
     if(!pt||!MAPS.officeLL) throw new Error('адрес не найден на карте');
     const r=await osrmRoute(pt,MAPS.officeLL,true);
@@ -5992,7 +6005,8 @@ async function toggleRouteMap(id){
     m.fitBounds(line.getBounds(),{padding:[24,24]});
   }catch(err){ el.innerHTML='<div class="fs12" style="padding:14px;color:var(--amb)">Карта недоступна: '+arcEsc(err.message||err)+'</div>'; }
 }
-function mapsSettingsHtml(){  if(!isFullAccess(currentUser.role)) return '';
+function mapsSettingsHtml(){
+  if(!isFullAccess(currentUser.role)) return '';
   const ll=MAPS.officeLL;
   return `<div class="card p16 mb16">
     <div class="flex items-center justify-between mb12" style="gap:8px;flex-wrap:wrap">
@@ -6977,8 +6991,7 @@ function ebOpBoxHtml(bkId,selected){
   const c=chosen?getOpConflict(chosen.id,date,rq.from,rq.to,bkId):null;
   const free=OPERATORS.filter(o=>o.id!==b.operatorId&&!getOpConflict(o.id,date,rq.from,rq.to,bkId));
   const cur=OPERATORS.find(o=>o.id===b.operatorId);
-  let msg;
-  if(!chosen) msg='<span class="t2">Оператор не назначен — его можно подобрать позже.</span>';
+  let msg;  if(!chosen) msg='<span class="t2">Оператор не назначен — его можно подобрать позже.</span>';
   else if(c) msg=`<span style="color:var(--amb)">${ico('warn',13,'var(--amb)')} <b>${chosen.name}</b>: ${c.text}. Выберите свободного оператора, снимите оператора или измените дату/время.</span>`;
   else{const w=getOpFreeWindow(chosen.id,date,rq.from,rq.to,bkId);msg=`<span style="color:var(--teal)">${ico('check',13,'var(--teal)')} <b>${chosen.name}</b> свободен. Свободное окно оператора в этот день: ${w.from}–${w.to}.</span>`;}
   return`<div class="field-label mb6">ОПЕРАТОР</div>
@@ -6991,7 +7004,8 @@ function ebOpBoxHtml(bkId,selected){
     ${viewOnly?`<div class="t2 fs11 mt4">Оператора меняют продюсер и администратор. Руководителю программы оператор доступен только для просмотра.</div>`:(locked?`<div class="t2 fs11 mt4">Оператор аккредитован на эту съёмку — заменить может только администратор.</div>`:'')}
     ${(!free.length&&(c||!chosen))?`<div class="t2 fs11 mt4">Свободных операторов на эту дату и время нет.</div>`:''}`;
 }
-function refreshEditBkOp(bkId){  const box=document.getElementById('eb-op-box'); if(!box) return;
+function refreshEditBkOp(bkId){
+  const box=document.getElementById('eb-op-box'); if(!box) return;
   const cur=document.getElementById('eb-op');
   box.innerHTML=ebOpBoxHtml(bkId,cur?cur.value:undefined);
 }
@@ -7444,7 +7458,132 @@ loadAccessOverrides();
 loadPositions();
 seedPilotTasks();
 initActLog();
-renderPage();
+
+// ============ PRODFLOW CLOUD / SUPABASE ============
+const PROD_SB_URL='https://lyxmcxthntrrlhccjtzt.supabase.co';
+const PROD_SB_KEY='sb_publishable_59Amx8-mxpSTBKd2SZOjgA_ht1n4c_1';
+const prodSb=window.supabase.createClient(PROD_SB_URL,PROD_SB_KEY);
+let prodAuthUser=null, prodOrgId=null, prodProfile=null, prodSyncBusy=false, prodSessionLoading=false;
+function prodEsc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function prodAuthUi(){
+  if(document.getElementById('prodflow-auth'))return;
+  const el=document.createElement('div');el.id='prodflow-auth';
+  el.innerHTML=`<div class="auth-card"><div class="auth-logo">PRODFLOW · PRODUCTION WORKSPACE</div><h1>Вход в систему</h1><p>Рабочее пространство видеопродакшна. Данные доступны только участникам вашей организации.</p>
+  <label for="pf-email">Рабочая почта</label><input id="pf-email" type="email" autocomplete="email" placeholder="name@company.ru">
+  <label for="pf-password">Пароль</label><input id="pf-password" type="password" autocomplete="current-password" placeholder="Не менее 8 символов">
+  <label for="pf-org">Название организации <span style="color:#7d8795">(только при первом запуске)</span></label><input id="pf-org" type="text" value="PRODFLOW" placeholder="Название компании">
+  <label for="pf-invite">Код приглашения <span style="color:#7d8795">(для сотрудников)</span></label><input id="pf-invite" type="text" placeholder="Оставьте пустым для создания новой организации">
+  <button id="pf-submit" type="button">Войти / создать аккаунт</button><div class="auth-error" id="pf-error"></div>
+  <div class="auth-note">Регистрация первого пользователя создаёт отдельную организацию с правами владельца. Сотрудники присоединяются только по персональному приглашению. Пароли не хранятся в исходном коде.</div></div>`;
+  document.body.appendChild(el);
+  document.getElementById('pf-submit').onclick=prodAuthSubmit;
+  document.getElementById('pf-password').addEventListener('keydown',e=>{if(e.key==='Enter')prodAuthSubmit();});
+}
+function prodAuthError(msg){const e=document.getElementById('pf-error');if(e)e.textContent=msg||'';}
+async function prodAuthSubmit(){
+  const email=document.getElementById('pf-email').value.trim().toLowerCase();
+  const password=document.getElementById('pf-password').value;
+  const orgName=document.getElementById('pf-org').value.trim()||'PRODFLOW';
+  const invite=document.getElementById('pf-invite').value.trim();
+  const btn=document.getElementById('pf-submit');
+  if(!email||!password){prodAuthError('Введите почту и пароль.');return;}
+  btn.disabled=true;btn.textContent='Подключение…';prodAuthError('');
+  try{
+    let result=await prodSb.auth.signInWithPassword({email,password});
+    if(result.error){
+      const sign=await prodSb.auth.signUp({email,password});
+      if(sign.error)throw sign.error;
+      if(!sign.data.session){prodAuthError('Аккаунт создан. Подтвердите почту по письму, затем войдите здесь.');return;}
+      result=sign;
+    }
+    if(invite){const c=await prodSb.rpc('claim_staff_invite',{p_token:invite});if(c.error)throw c.error;}
+    else{
+      const mem=await prodSb.from('organization_members').select('organization_id,role').eq('user_id',result.data.user.id).limit(1).maybeSingle();
+      if(mem.error)throw mem.error;
+      if(!mem.data){const c=await prodSb.rpc('create_initial_organization',{org_name:orgName});if(c.error)throw c.error;}
+    }
+    await prodStartSession(result.data.session|| (await prodSb.auth.getSession()).data.session);
+  }catch(e){prodAuthError(e.message||'Не удалось выполнить вход.');}
+  finally{btn.disabled=false;btn.textContent='Войти / создать аккаунт';}
+}
+async function prodStartSession(session){
+  if(prodSessionLoading||prodOrgId)return;
+  if(!session?.user)throw new Error('Сессия не создана.');
+  prodSessionLoading=true;
+  prodAuthUser=session.user;
+  const pr=await prodSb.from('profiles').select('*').eq('id',session.user.id).single();
+  if(pr.error)throw pr.error;prodProfile=pr.data;
+  const mem=await prodSb.from('organization_members').select('organization_id,role').eq('user_id',session.user.id).limit(1).single();
+  if(mem.error)throw mem.error;prodOrgId=mem.data.organization_id;
+  const legacy=prodProfile.legacy_user_id;
+  let user=legacy?DEMO_USERS.find(x=>x.id===legacy):null;
+  if(!user){user={id:legacy||session.user.id,name:prodProfile.display_name||session.user.email,role:prodProfile.app_role||'member',email:session.user.email,color:'#7C8DA5',init:(prodProfile.display_name||session.user.email||'U').slice(0,2).toUpperCase()};DEMO_USERS.push(user);}
+  else {user={...user,role:prodProfile.app_role||user.role,email:session.user.email};const i=DEMO_USERS.findIndex(x=>x.id===legacy);DEMO_USERS[i]=user;}
+  currentUser=user;
+  try{await prodLoadDomainData();}catch(e){prodSessionLoading=false;throw e;}
+  prodSessionLoading=false;
+  const gate=document.getElementById('prodflow-auth');if(gate)gate.style.display='none';
+  const app=document.getElementById('app');if(app)app.style.display='';
+  renderPage();prodAddInviteButton();
+}
+async function prodLoadDomainData(){
+  const tables=['production_programs','production_program_members','production_pilots','production_tasks','production_bookings','production_staff'];
+  const data={};
+  for(const t of tables){const r=await prodSb.from(t).select('*').eq('organization_id',prodOrgId);if(r.error)throw r.error;data[t]=r.data||[];}
+  if(data.production_programs.length===0){
+    const rows=PROGRAMS.map(x=>({organization_id:prodOrgId,legacy_id:x.id,name:x.name,slug:x.slug,description:x.description,status:x.status,payload:x}));
+    if(rows.length){const r=await prodSb.from('production_programs').upsert(rows,{onConflict:'organization_id,legacy_id'});if(r.error)throw r.error;}
+  }
+  if(data.production_program_members.length===0){const pRows=await prodSb.from('production_programs').select('id,legacy_id').eq('organization_id',prodOrgId);if(pRows.error)throw pRows.error;const pMap=Object.fromEntries(pRows.data.map(x=>[x.legacy_id,x.id]));const rows=PROGRAM_MEMBERS.filter(x=>pMap[x.programId]).map(x=>({organization_id:prodOrgId,program_id:pMap[x.programId],user_legacy_id:x.userId,position:x.position,status:x.status,payload:x}));
+    const r=await prodSb.from('production_program_members').upsert(rows,{onConflict:'program_id,user_legacy_id,position'});if(r.error)throw r.error;
+  }
+  if(data.production_pilots.length===0){const rows=PROJECTS.map(x=>({organization_id:prodOrgId,legacy_id:x.id,name:x.name,status:x.status,manager_legacy_id:x.manager,payload:x}));if(rows.length){const r=await prodSb.from('production_pilots').upsert(rows,{onConflict:'organization_id,legacy_id'});if(r.error)throw r.error;}}
+  if(data.production_tasks.length===0){const rows=tasks.map(x=>({organization_id:prodOrgId,legacy_id:x.id,program_legacy_id:x.programId,pilot_legacy_id:x.pilotId||null,title:x.title,status:x.status,priority:x.priority,assignee_legacy_id:x.assignee,assigned_by_legacy_id:x.assignedBy,due_date:x.due||null,payload:x}));if(rows.length){const r=await prodSb.from('production_tasks').upsert(rows,{onConflict:'organization_id,legacy_id'});if(r.error)throw r.error;}}
+  if(data.production_bookings.length===0){const rows=bookings.map(x=>({organization_id:prodOrgId,legacy_id:x.id,booking_date:x.date,status:x.status,program_legacy_id:x.programId,producer_legacy_id:x.producerId,operator_legacy_id:x.operatorId,driver_legacy_id:x.driverId,payload:x}));if(rows.length){const r=await prodSb.from('production_bookings').upsert(rows,{onConflict:'organization_id,legacy_id'});if(r.error)throw r.error;}}
+  if(data.production_staff.length===0){const rows=DEMO_USERS.map(x=>{const {passport,...safe}=x;return {organization_id:prodOrgId,legacy_id:x.id,display_name:x.name,role:x.role,email:x.email,phone:x.phone,payload:safe};});if(rows.length){const r=await prodSb.from('production_staff').upsert(rows,{onConflict:'organization_id,legacy_id'});if(r.error)throw r.error;}}
+  const [pr,pm,pi,ta,bk]=await Promise.all([
+    prodSb.from('production_programs').select('*').eq('organization_id',prodOrgId),
+    prodSb.from('production_program_members').select('*').eq('organization_id',prodOrgId),
+    prodSb.from('production_pilots').select('*').eq('organization_id',prodOrgId),
+    prodSb.from('production_tasks').select('*').eq('organization_id',prodOrgId),
+    prodSb.from('production_bookings').select('*').eq('organization_id',prodOrgId)
+  ]);
+  for(const r of [pr,pm,pi,ta,bk])if(r.error)throw r.error;
+  if(pr.data.length)PROGRAMS=pr.data.map(x=>x.payload&&Object.keys(x.payload).length?x.payload:{id:x.legacy_id,name:x.name,slug:x.slug,description:x.description,status:x.status});
+  if(pm.data.length)PROGRAM_MEMBERS=pm.data.map(x=>x.payload&&Object.keys(x.payload).length?x.payload:{id:x.id,programId:x.payload?.program_legacy_id,userId:x.user_legacy_id,position:x.position,status:x.status});
+  if(pi.data.length)PROJECTS=pi.data.map(x=>x.payload&&Object.keys(x.payload).length?x.payload:{id:x.legacy_id,name:x.name,status:x.status,manager:x.manager_legacy_id});
+  if(ta.data.length)tasks=ta.data.map(x=>x.payload&&Object.keys(x.payload).length?x.payload:{id:x.legacy_id,title:x.title,status:x.status,priority:x.priority,programId:x.program_legacy_id,assignee:x.assignee_legacy_id,assignedBy:x.assigned_by_legacy_id,due:x.due_date});
+  if(bk.data.length)bookings=bk.data.map(x=>x.payload&&Object.keys(x.payload).length?x.payload:{id:x.legacy_id,date:x.booking_date,status:x.status,programId:x.program_legacy_id,producerId:x.producer_legacy_id,operatorId:x.operator_legacy_id,driverId:x.driver_legacy_id});
+}
+async function prodPersistTasks(){if(!prodOrgId||prodSyncBusy)return;prodSyncBusy=true;try{const rows=tasks.map(x=>({organization_id:prodOrgId,legacy_id:String(x.id),program_legacy_id:x.programId||null,pilot_legacy_id:x.pilotId||null,title:x.title||'Без названия',status:x.status||'todo',priority:x.priority||'medium',assignee_legacy_id:x.assignee||null,assigned_by_legacy_id:x.assignedBy||null,due_date:x.due||null,payload:x,updated_at:new Date().toISOString()}));if(rows.length){const r=await prodSb.from('production_tasks').upsert(rows,{onConflict:'organization_id,legacy_id'});if(r.error)throw r.error;}}catch(e){console.error('PRODFLOW task sync:',e);toast('Не удалось сохранить задачи в базе: '+e.message,'error');}finally{prodSyncBusy=false;}}
+async function prodPersistProjects(){if(!prodOrgId)return;try{const rows=PROJECTS.map(x=>({organization_id:prodOrgId,legacy_id:String(x.id),name:x.name,status:x.status||'active',manager_legacy_id:x.manager||null,payload:x,updated_at:new Date().toISOString()}));if(rows.length){const r=await prodSb.from('production_pilots').upsert(rows,{onConflict:'organization_id,legacy_id'});if(r.error)throw r.error;}}catch(e){console.error('PRODFLOW project sync:',e);toast('Не удалось сохранить пилоты: '+e.message,'error');}}
+async function prodPersistBookings(){if(!prodOrgId)return;try{const rows=bookings.map(x=>({organization_id:prodOrgId,legacy_id:String(x.id),booking_date:x.date,status:x.status||'draft',program_legacy_id:x.programId||null,producer_legacy_id:x.producerId||null,operator_legacy_id:x.operatorId||null,driver_legacy_id:x.driverId||null,payload:x,updated_at:new Date().toISOString()}));if(rows.length){const r=await prodSb.from('production_bookings').upsert(rows,{onConflict:'organization_id,legacy_id'});if(r.error)throw r.error;}}catch(e){console.error('PRODFLOW booking sync:',e);toast('Не удалось сохранить заявки: '+e.message,'error');}}
+async function prodSignOut(){await prodSb.auth.signOut();location.reload();}
+async function prodAddInvite(){if(!prodOrgId||!['director','gen_producer','admin_head','admin','creator'].includes(currentUser.role))return;const email=prompt('Рабочая почта сотрудника:');if(!email)return;const staff=DEMO_USERS.filter(x=>x.email===email);const role=prompt('Роль: director, gen_producer, admin_head, admin, manager, producer, operator, driver, member, viewer',staff[0]?.role||'producer');if(!role)return;const r=await prodSb.rpc('create_staff_invite',{p_email:email,p_legacy_user_id:staff[0]?.id||'',p_app_role:role});if(r.error){alert(r.error.message);return;}const token=r.data;try{await navigator.clipboard.writeText(token);}catch(e){}alert('Приглашение создано. Код скопирован (если браузер разрешил копирование). Передайте сотруднику код и адрес PRODFLOW. Код действует 7 дней.');}
+function prodAddInviteButton(){if(document.getElementById('prodflow-invite-btn'))return;const h=document.getElementById('header');if(!h)return;const b=document.createElement('button');b.id='prodflow-invite-btn';b.textContent='Пригласить сотрудника';b.onclick=prodAddInvite;h.appendChild(b);}
+async function initProdflowAuth(){
+  prodAuthUi();const app=document.getElementById('app');if(app)app.style.display='none';
+  const gate=document.getElementById('prodflow-auth');gate.style.display='flex';
+  try{const r=await prodSb.auth.getSession();if(r.error)throw r.error;if(r.data.session)await prodStartSession(r.data.session);}catch(e){prodAuthError('Ошибка подключения к базе: '+e.message);}
+  prodSb.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'){location.reload();}else if(event==='SIGNED_IN'&&session&&!prodOrgId){setTimeout(()=>prodStartSession(session).catch(e=>prodAuthError(e.message)),0);}});
+}
+window.prodflowSignOut=prodSignOut;
+window.prodflowCreateInvite=prodAddInvite;
+
+// Cloud persistence hooks for existing user actions.
+const _prodDropTask=dropTask;dropTask=function(e,status){_prodDropTask(e,status);prodPersistTasks();};
+const _prodSaveNewTask=saveNewTask;saveNewTask=function(){const n=tasks.length;_prodSaveNewTask();if(tasks.length!==n)prodPersistTasks();};
+const _prodSaveChatTask=saveChatTask;saveChatTask=function(){const n=tasks.length;_prodSaveChatTask();if(tasks.length!==n)prodPersistTasks();};
+const _prodPilotSaveTask=pilotSaveTask;pilotSaveTask=function(){const n=tasks.length;_prodPilotSaveTask();if(tasks.length!==n)prodPersistTasks();};
+const _prodChangeTaskStatus=changeTaskStatus;changeTaskStatus=function(id,status){_prodChangeTaskStatus(id,status);prodPersistTasks();};
+const _prodSaveNewProject=saveNewProject;saveNewProject=function(){const n=PROJECTS.length;_prodSaveNewProject();if(PROJECTS.length!==n)prodPersistProjects();};
+const _prodSaveProjectAccess=saveProjectAccess;saveProjectAccess=function(id){_prodSaveProjectAccess(id);prodPersistProjects();};
+const _prodRestoreArchTask=restoreArchTask;restoreArchTask=function(id){_prodRestoreArchTask(id);prodPersistTasks();};
+const _prodSaveNewBooking=saveNewBooking;saveNewBooking=function(){const n=bookings.length;_prodSaveNewBooking();if(bookings.length!==n)prodPersistBookings();};
+const _prodSaveEditBooking=saveEditBooking;saveEditBooking=function(id){_prodSaveEditBooking(id);prodPersistBookings();};
+const _prodCancelBooking=confirmCancelBooking;confirmCancelBooking=function(id){_prodCancelBooking(id);prodPersistBookings();};
+
+initProdflowAuth();
 </script>
 </body>
 </html>
