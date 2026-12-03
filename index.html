@@ -201,7 +201,7 @@ nav{padding:8px 10px;flex:1;overflow-y:auto;}
 
 /* ─── MOBILE RESPONSIVE ─── */
 @media(min-width:769px){.op-schedule-table{min-width:0!important;width:100%!important}.op-schedule-table th:not(:first-child):not(:nth-last-child(-n+2)){width:auto!important;min-width:0!important;padding:4px 1px!important}.op-schedule-table th:first-child{width:128px!important;min-width:128px!important}.op-schedule-table td{padding:1px!important}.op-schedule-table td>div{min-height:32px!important}}
-@media(max-width:768px){.op-month-controls{display:none!important}.op-week-title{display:block!important}.op-schedule-table{min-width:0!important;width:100%!important}.op-schedule-table th:not(:first-child):not(:nth-last-child(-n+2)){width:auto!important;min-width:0!important;padding:3px 0!important}.op-schedule-table th:first-child{width:84px!important;min-width:84px!important}.op-schedule-table th:nth-last-child(-n+2),.op-schedule-table td:nth-last-child(-n+2){display:none}.op-schedule-table td{padding:1px!important}.op-schedule-table td>div{min-height:30px!important;padding:2px 0!important}.op-schedule-table-wrap{overflow-x:hidden!important}}
+@media(max-width:768px){.op-month-controls{display:none!important}.op-week-title{display:flex!important}.op-schedule-table{min-width:0!important;width:100%!important}.op-schedule-table th:not(:first-child):not(:nth-last-child(-n+2)){width:auto!important;min-width:0!important;padding:3px 0!important}.op-schedule-table th:first-child{width:84px!important;min-width:84px!important}.op-schedule-table th:nth-last-child(-n+2),.op-schedule-table td:nth-last-child(-n+2){display:none}.op-schedule-table td{padding:1px!important}.op-schedule-table td>div{min-height:30px!important;padding:2px 0!important}.op-schedule-table-wrap{overflow-x:hidden!important}}
 @media(max-width:768px){
   /* Sidebar becomes a slide-in drawer */
   #sidebar{
@@ -3772,7 +3772,7 @@ function renderOpSchedule(){
   const now=new Date();
   const year=schViewMonth.getFullYear();
   const month=schViewMonth.getMonth();
-  const allMonthDays=getMonthDays(schViewMonth); const opMobileWeek=window.matchMedia&&window.matchMedia('(max-width: 768px)').matches; const opWeekBase=new Date(); opWeekBase.setDate(opWeekBase.getDate()-((opWeekBase.getDay()+6)%7)); const opWeekDays=Array.from({length:7},(_,i)=>{const d=new Date(opWeekBase);d.setDate(d.getDate()+i);return d;}); const monthDays=opMobileWeek?opWeekDays:allMonthDays;
+  const allMonthDays=getMonthDays(schViewMonth); const opMobileWeek=window.matchMedia&&window.matchMedia('(max-width: 768px)').matches; const opWeekBase=new Date(); opWeekBase.setDate(opWeekBase.getDate()-((opWeekBase.getDay()+6)%7)+(window.opWeekOffset||0)*7); const opWeekDays=Array.from({length:7},(_,i)=>{const d=new Date(opWeekBase);d.setDate(d.getDate()+i);return d;}); const monthDays=opMobileWeek?opWeekDays:allMonthDays;
   const MN=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
   const WDshort=['Вс','Пн','Вт','Ср','Чт','Пт','Сб'];
 
@@ -3799,7 +3799,7 @@ function renderOpSchedule(){
     <div class="op-month-controls" style="display:contents"><button class="btn btn-secondary btn-sm" onclick="schViewMonth=new Date(schViewMonth.getFullYear(),schViewMonth.getMonth()-1,1);renderPage()">${ico('chevL',14)}</button>
     <div class="mono fw700 fs14">${MN[month]} ${year}</div>
     <button class="btn btn-secondary btn-sm" onclick="schViewMonth=new Date(schViewMonth.getFullYear(),schViewMonth.getMonth()+1,1);renderPage()">${ico('chevR',14)}</button></div>
-    <div class="op-week-title mono fw700 fs14" style="display:none">${arcDMY(opWeekDays[0].toISOString().slice(0,10))} — ${arcDMY(opWeekDays[6].toISOString().slice(0,10))}</div>
+    <div class="op-week-title flex items-center gap6" style="display:none"><button class="btn btn-secondary btn-sm" onclick="window.opWeekOffset=(window.opWeekOffset||0)-1;renderPage()">‹</button><b class="mono fs12">${arcDMY(opWeekDays[0].toISOString().slice(0,10))} — ${arcDMY(opWeekDays[6].toISOString().slice(0,10))}</b><button class="btn btn-secondary btn-sm" onclick="window.opWeekOffset=(window.opWeekOffset||0)+1;renderPage()">›</button></div>
     <button class="btn btn-secondary btn-sm" onclick="schViewMonth=new Date();renderPage()">Сегодня</button>
     <div style="flex:1"></div>
     <div class="flex gap10 flex-wrap">
