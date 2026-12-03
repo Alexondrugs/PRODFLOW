@@ -538,8 +538,10 @@ html[data-theme="light"] .overlay{background:rgba(30,36,50,.28);}
 .prod-clear{display:flex;align-items:center;gap:10px;padding:15px 12px;color:var(--teal)}.prod-clear span{display:flex;flex-direction:column;gap:3px}
 .prod-clear b{font-size:11px}.prod-clear small{font-size:10px;color:var(--t2)}
 .prod-live-dot{font:700 9px var(--mono);letter-spacing:.8px;color:var(--teal)}.prod-live-dot:before{content:'';display:inline-block;width:6px;height:6px;margin:0 6px 1px 0;border-radius:50%;background:var(--teal);box-shadow:0 0 0 3px var(--tealB)}
-.prod-resource-panel{padding-bottom:13px}.prod-resource-number{padding:15px 15px 10px;font:700 29px var(--mono);color:var(--teal)}
-.prod-resource-number small{display:block;margin-top:2px;font:500 10px var(--sans);color:var(--t2)}.prod-resource-panel>.btn{width:calc(100% - 28px);margin:0 14px}
+.prod-resource-panel{padding-bottom:13px}.prod-resource-number{display:block;width:100%;text-align:left;padding:15px 15px 10px;font:700 29px var(--mono);color:var(--teal);cursor:pointer}
+.prod-resource-number small{display:block;margin-top:2px;font:500 10px var(--sans);color:var(--t2)}
+.prod-free-ops-trigger:hover{background:var(--bg2)}
+.prod-free-ops-hint{display:block;margin-top:7px;font:500 9px var(--sans);color:var(--t2)}.prod-resource-panel>.btn{width:calc(100% - 28px);margin:0 14px}
 .prod-notif-summary{display:flex;align-items:baseline;gap:9px;padding:15px 15px 5px}.prod-notif-summary b{font:700 25px var(--mono);color:var(--acc)}
 .prod-notif-summary span{font-size:11px;color:var(--t1)}.prod-activity-panel>small{display:block;padding:0 15px 14px;font-size:10px}
 .prod-notif-count{font:700 10px var(--mono);color:var(--acc)}.prod-program-row{padding:11px 14px}
@@ -754,8 +756,11 @@ const ROLE_LABELS={
   creator:'Создатель',
 };
 // Аккаунт создателя системы — только он может назначать роли 'director' и 'admin'
-const CREATOR_ID='u0'; // Сергей Морозов — будет заменён при деплое
-function isCreator(uid){ const u=DEMO_USERS.find(x=>x.id===uid); return !!u&&u.role==='creator'; }
+// Создатель организации определяется по реальному членству owner в Supabase, а не по демо-ID.
+function isCreator(uid){
+  const u=DEMO_USERS.find(x=>String(x.id)===String(uid));
+  return !!u&&(u.role==='creator'||(String(uid)===String(currentUser?.id)&&prodOrgRole==='owner'));
+}
 // Генеральный продюсер — полный функционал директора; «Создатель» — отдельный служебный аккаунт с админ-панелью
 function isDirLike(r){ return r==='director'||r==='gen_producer'||r==='creator'; }
 function canManageProjects(r){ return r==='director'||r==='gen_producer'||r==='admin_head'||r==='creator'; }
@@ -763,14 +768,21 @@ function isAdminRole(r){ return r==='admin'||r==='admin_head'; }
 function isFullAccess(r){ return r==='admin'||r==='admin_head'||isDirLike(r); }
 // Роли «Руководитель», «Директор», «Администратор», «Руководитель администрации» назначает только создатель системы
 const CREATOR_ONLY_ROLES=['director','gen_producer','creator','gen_producer','creator','admin','admin_head','manager'];
-// Режим создателя: у создателя включён по умолчанию (можно выключить), руководитель администрации включает вручную
+// Режим создателя — отдельный повышенный режим владельца организации.
 const creatorModeOn={};
-function isCreatorMode(uid){ return isCreator(uid); }
-function canToggleCreatorMode(uid){ return false; } // режим создателя убран у всех
+function isCreatorMode(uid){
+  const u=DEMO_USERS.find(x=>String(x.id)===String(uid));
+  if(!u) return false;
+  if(u.role==='creator') return creatorModeOn[uid]!==false;
+  return isCreator(uid)&&creatorModeOn[uid]===true;
+}
+function canToggleCreatorMode(uid){ return isCreator(uid); }
 function toggleCreatorMode(){
   if(!canToggleCreatorMode(currentUser.id)) return;
   creatorModeOn[currentUser.id]=!isCreatorMode(currentUser.id);
   toast(isCreatorMode(currentUser.id)?'Режим создателя включён':'Режим создателя выключен','info');
+  renderModeChip();
+  renderNav();
   renderPage();
 }
 function renderModeChip(){
@@ -781,11 +793,12 @@ function renderModeChip(){
 }
 // Назначение ролей: создатель/директор/генпродюсер/рук. администрации — любые (кроме «Создатель»), администратор — рядовые
 function canAssignRole(assignerUid, targetRole){
-  // Режима создателя больше нет: роли назначают по должности
-  const u=DEMO_USERS.find(x=>x.id===assignerUid); if(!u) return false;
-  if(targetRole==='creator') return u.role==='creator';            // служебный аккаунт — только создатель
-  if(isDirLike(u.role)||u.role==='admin_head') return true;         // создатель, директор, генпродюсер, рук. администрации — любые роли
-  if(u.role==='admin') return !CREATOR_ONLY_ROLES.includes(targetRole); // администратор — рядовые роли
+  const u=DEMO_USERS.find(x=>String(x.id)===String(assignerUid)); if(!u) return false;
+  // Системную роль «Создатель» нельзя раздавать сотрудникам из интерфейса организации.
+  if(targetRole==='creator') return u.role==='creator';
+  if(isCreatorMode(assignerUid)) return true;
+  if(isDirLike(u.role)||u.role==='admin_head') return true;
+  if(u.role==='admin') return !CREATOR_ONLY_ROLES.includes(targetRole);
   return false;
 }
 
@@ -2098,10 +2111,10 @@ function getOpStatusMeta(status){
 }
 
 function getFreeOpsCount(date, reqStart, reqEnd){
-  return OPERATORS.filter(op=>{const s=getOpDayStatus(op.id,date,reqStart,reqEnd);return s==='free';}).length;
+  return getFreeOpsNames(date,reqStart,reqEnd).length;
 }
-function getFreeOpsNames(date, reqStart, reqEnd){
-  return OPERATORS.filter(op=>{const s=getOpDayStatus(op.id,date,reqStart,reqEnd);return s==='free';});
+function getFreeOpsNames(date, reqStart, reqEnd, excludeId){
+  return OPERATORS.filter(op=>getOpDayStatus(op.id,date,reqStart,reqEnd,excludeId)==='free');
 }
 
 // Driver accreditation — same principle as operator
@@ -2122,9 +2135,9 @@ let _freeOpsTooltipEl=null;
 function showFreeOpsTooltip(anchor, date, motorS, motorE){
   hideFreeOpsTooltip();
   // Оператор + его свободное время (без навыков и техники). Сначала свободные весь день, затем со свободными окнами
-  const rows=(motorS?getFreeOpsNames(date,motorS,motorE):OPERATORS)
-    .map(op=>({op,line:opFreeLine(op.id,date)})).filter(x=>/^Свободен/.test(x.line))
-    .sort((p,q)=>((/весь день/.test(p.line)?0:1)-(/весь день/.test(q.line)?0:1))||p.op.name.localeCompare(q.op.name,'ru'));
+  const rows=getFreeOpsNames(date,motorS||null,motorE||null)
+    .map(op=>({op,line:opFreeLine(op.id,date)}))
+    .sort((p,q)=>((/весь день/i.test(p.line)?0:1)-(/весь день/i.test(q.line)?0:1))||p.op.name.localeCompare(q.op.name,'ru'));
   if(!rows.length) return;
   const tip=document.createElement('div');
   tip.id='free-ops-tip';
@@ -2185,7 +2198,7 @@ function getUnreadChatCount(){
 
 let _pillPos=null;
 function renderNav(){
-  const items=NAV.filter(i=>i.roles.includes(currentUser.role));
+  const items=NAV.filter(i=>isCreatorMode(currentUser.id)||i.roles.includes(currentUser.role));
   const unreadChat=getUnreadChatCount();
   const btn=i=>{
     const isChatWithBadge=i.key==='chat'&&unreadChat>0;
@@ -2346,6 +2359,7 @@ document.addEventListener('click',e=>{
 
 // DASHBOARD
 function hasAccess(pageKey){
+  if(isCreatorMode(currentUser.id)) return true;
   const item=NAV.find(n=>n.key===pageKey);
   return item?item.roles.includes(currentUser.role):true;
 }
@@ -2422,7 +2436,8 @@ function renderDashboard(){
   const programs=(leadership||manager||producer)&&hasAccess('programs')?'<section class="prod-panel"><header class="prod-panel-head"><span>'+ico('layers',16)+' Программы в работе</span><button onclick="navigate(\'programs\')">Все программы '+ico('chevR',12)+'</button></header><div class="prod-program-list">'+PROGRAMS.filter(p=>p.status==='active'&&(leadership||myProgramIds.includes(p.id))).slice(0,4).map(p=>'<button class="prod-program-row" onclick="openProgramFromCard(\''+p.id+'\')"><span class="prod-program-mark">'+ico('clapperboard',16)+'</span><span><b>'+esc(p.name)+'</b><small>'+getProgramMembers(p.id).filter(m=>m.status==='confirmed').length+' участников</small></span><span class="prod-program-state">'+badge('Активна','teal')+'</span></button>').join('')+'</div></section>':'';
   const bookingPage=hasAccess('bookings')?'bookings':(hasAccess('schedule')?'schedule':null); const kpis=stat(week.length,'Съёмок за 7 дней','camera','var(--acc)','Включая сегодня',bookingPage)+(canBookings?stat(pending.length,'Нужен оператор','users','var(--amb)','Требуют назначения',bookingPage):'')+(canTasks?stat(openTasks.length,'Открытые задачи','kanban','var(--teal)','Не завершены','tasks')+stat(overdue.length,'Просрочено','alert-triangle','var(--red)','Нужна проверка','tasks'):'');
   const free=canBookings?getFreeOpsCount(TODAY):null;
-  return '<div class="prod-dashboard"><div class="prod-hero"><div><div class="prod-eyebrow">PRODUCTION CONTROL / '+esc(role.toUpperCase())+'</div><h1>'+esc(roleTitle[role]||'Рабочий дашборд')+'</h1><p>'+esc(roleSub[role]||'Ваши производственные задачи и события')+'.</p></div><div class="prod-hero-date"><span>'+ico('calendar-days',15)+'</span><b>'+esc(formatDateFull(TODAY))+'</b><small>'+dashGreeting()+', '+esc(currentUser.name.split(' ')[0])+'</small></div></div>'+dashQuickChips()+'<div class="prod-kpi-grid">'+kpis+'</div><div class="prod-dashboard-grid"><div class="prod-main-column"><section class="prod-panel"><header class="prod-panel-head"><span>'+ico('clapperboard',16)+' Ближайшие съёмки</span><button onclick="navigate(\''+(hasAccess('bookings')?'bookings':'schedule')+'\')">Открыть график '+ico('chevR',12)+'</button></header><div class="prod-shoot-list">'+(shootRows||'<div class="prod-empty">'+ico('calendar',22)+'<b>Ближайших съёмок нет</b><span>Новые заявки и назначения появятся здесь</span></div>')+'</div></section>'+programs+(canTasks?'<section class="prod-panel"><header class="prod-panel-head"><span>'+ico('list-checks',16)+' Задачи в фокусе</span><button onclick="navigate(\'tasks\')">Все задачи '+ico('chevR',12)+'</button></header><div class="prod-task-list">'+(taskRows||'<div class="prod-empty">Открытых задач нет</div>')+'</div></section>':'')+'</div><aside class="prod-side-column"><section class="prod-panel"><header class="prod-panel-head"><span>'+ico('activity',16)+' Контроль ситуации</span><span class="prod-live-dot">LIVE</span></header><div class="prod-alert-list">'+alertRows+'</div></section>'+(free!==null?'<section class="prod-panel prod-resource-panel"><header class="prod-panel-head"><span>'+ico('users',16)+' Ресурсы на сегодня</span></header><div class="prod-resource-number">'+free+'<small>свободных операторов</small></div><button class="btn btn-secondary btn-sm w100" onclick="navigate(\'schedule\')">Посмотреть график</button></section>':'')+'<section class="prod-panel prod-activity-panel"><header class="prod-panel-head"><span>'+ico('bell',16)+' Уведомления</span><span class="prod-notif-count">'+unread.length+'</span></header><div class="prod-notif-summary"><b>'+unread.length+'</b><span>непрочитанных уведомлений</span></div><small class="t2">Откройте колокольчик в верхней панели, чтобы просмотреть сообщения.</small></section>'+(operator?renderOperatorDashboardCard():'')+(manager?renderManagerPendingCard():'')+'</aside></div></div>';
+  const freeTipAttrs=free!==null?' onmouseenter="showFreeOpsTooltip(this,\''+TODAY+'\')" onfocus="showFreeOpsTooltip(this,\''+TODAY+'\')" onmouseleave="hideFreeOpsTooltip()" onblur="hideFreeOpsTooltip()" tabindex="0" aria-label="Показать свободных операторов на сегодня"':'';
+  return '<div class="prod-dashboard"><div class="prod-hero"><div><div class="prod-eyebrow">PRODUCTION CONTROL / '+esc(role.toUpperCase())+'</div><h1>'+esc(roleTitle[role]||'Рабочий дашборд')+'</h1><p>'+esc(roleSub[role]||'Ваши производственные задачи и события')+'.</p></div><div class="prod-hero-date"><span>'+ico('calendar-days',15)+'</span><b>'+esc(formatDateFull(TODAY))+'</b><small>'+dashGreeting()+', '+esc(currentUser.name.split(' ')[0])+'</small></div></div>'+dashQuickChips()+'<div class="prod-kpi-grid">'+kpis+'</div><div class="prod-dashboard-grid"><div class="prod-main-column"><section class="prod-panel"><header class="prod-panel-head"><span>'+ico('clapperboard',16)+' Ближайшие съёмки</span><button onclick="navigate(\''+(hasAccess('bookings')?'bookings':'schedule')+'\')">Открыть график '+ico('chevR',12)+'</button></header><div class="prod-shoot-list">'+(shootRows||'<div class="prod-empty">'+ico('calendar',22)+'<b>Ближайших съёмок нет</b><span>Новые заявки и назначения появятся здесь</span></div>')+'</div></section>'+programs+(canTasks?'<section class="prod-panel"><header class="prod-panel-head"><span>'+ico('list-checks',16)+' Задачи в фокусе</span><button onclick="navigate(\'tasks\')">Все задачи '+ico('chevR',12)+'</button></header><div class="prod-task-list">'+(taskRows||'<div class="prod-empty">Открытых задач нет</div>')+'</div></section>':'')+'</div><aside class="prod-side-column"><section class="prod-panel"><header class="prod-panel-head"><span>'+ico('activity',16)+' Контроль ситуации</span><span class="prod-live-dot">LIVE</span></header><div class="prod-alert-list">'+alertRows+'</div></section>'+(free!==null?'<section class="prod-panel prod-resource-panel"><header class="prod-panel-head"><span>'+ico('users',16)+' Ресурсы на сегодня</span><span class="prod-live-dot">ПО ГРАФИКУ</span></header><button class="prod-resource-number prod-free-ops-trigger"'+freeTipAttrs+' type="button" onclick="showFreeOpsTooltip(this,\''+TODAY+'\')">'+free+'<small>свободных операторов · сегодня</small><span class="prod-free-ops-hint">Наведите или нажмите, чтобы увидеть список</span></button><button class="btn btn-secondary btn-sm w100" onclick="navigate(\'schedule\')">Посмотреть график съёмок</button></section>':'')+'<section class="prod-panel prod-activity-panel"><header class="prod-panel-head"><span>'+ico('bell',16)+' Уведомления</span><span class="prod-notif-count">'+unread.length+'</span></header><div class="prod-notif-summary"><b>'+unread.length+'</b><span>непрочитанных уведомлений</span></div><small class="t2">Откройте колокольчик в верхней панели, чтобы просмотреть сообщения.</small></section>'+(operator?renderOperatorDashboardCard():'')+(manager?renderManagerPendingCard():'')+'</aside></div></div>';
 }
 function renderManagerPendingCard(){
   const myPrograms=getUserPrograms(currentUser.id).filter(m=>m.position==='руководитель');
@@ -7520,7 +7535,7 @@ async function prodAuthSignUp(){
   if(password.length<8){prodAuthError('Пароль должен содержать не менее 8 символов.');return;}
   btn.disabled=true;btn.textContent='Создание аккаунта…';prodAuthError('');
   try{
-    const r=await prodSb.auth.signUp({email,password,options:{data:{display_name:name},emailRedirectTo:'https://alexondrugs.github.io/PRODFLOW/'}});
+    const r=await prodSb.auth.signUp({email,password,options:{data:{display_name:name,selected_app_role:role,organization_name:org},emailRedirectTo:'https://alexondrugs.github.io/PRODFLOW/'}});
     if(r.error)throw r.error;
     if(r.data.session){
       await prodStartSession(r.data.session);
@@ -7552,10 +7567,11 @@ async function prodStartSession(session){
   let mem=await prodSb.from('organization_members').select('organization_id,role').eq('user_id',session.user.id).limit(1).maybeSingle();
   if(mem.error){prodSessionLoading=false;throw mem.error;}
   if(!mem.data){
-    const orgName=document.getElementById('pf-org')?.value.trim();
-    const selectedRole=document.getElementById('pf-role')?.value||'director';
-    const founderName=document.getElementById('pf-name')?.value.trim()||prodProfile.display_name||session.user.email;
-    if(!orgName){prodSessionLoading=false;throw new Error('Для первого входа укажите название организации.');}
+    const authMeta=session.user.user_metadata||{};
+    const orgName=document.getElementById('pf-org')?.value.trim()||authMeta.organization_name||'';
+    const selectedRole=authMeta.selected_app_role||document.getElementById('pf-role')?.value||'director';
+    const founderName=document.getElementById('pf-name')?.value.trim()||authMeta.display_name||prodProfile.display_name||session.user.email;
+    if(!orgName){prodSessionLoading=false;throw new Error('Для первого входа укажите название организации. Вернитесь на форму регистрации и укажите организацию.');}
     const created=await prodSb.rpc('create_initial_organization',{org_name:orgName,selected_app_role:selectedRole,founder_name:founderName});
     if(created.error){prodSessionLoading=false;throw created.error;}
     prodProfile={...(prodProfile||{}),display_name:founderName,app_role:selectedRole,legacy_user_id:null};
@@ -7563,14 +7579,8 @@ async function prodStartSession(session){
     if(mem.error||!mem.data){prodSessionLoading=false;throw mem.error||new Error('Организация создана, но членство не найдено. Обновите страницу и войдите снова.');}
   }
   prodOrgId=mem.data.organization_id;prodOrgRole=mem.data.role;
-  if(prodOrgRole==='owner'){
-    const chosenRole=document.getElementById('pf-role')?.value;
-    if(chosenRole&&chosenRole!==prodProfile.app_role){
-      const roleUpdate=await prodSb.rpc('update_organization_owner_role',{selected_app_role:chosenRole});
-      if(roleUpdate.error){prodSessionLoading=false;throw roleUpdate.error;}
-      prodProfile={...prodProfile,app_role:chosenRole};
-    }
-  }
+  // Не перезаписываем роль владельца значением select при каждом входе:
+  // роль фиксируется один раз при создании организации в create_initial_organization().
   const legacy=prodProfile.legacy_user_id;
   let user=legacy?DEMO_USERS.find(x=>x.id===legacy):null;
   if(!user){user={id:legacy||session.user.id,name:prodProfile.display_name||session.user.email,role:prodProfile.app_role||'member',email:session.user.email,color:'#7C8DA5',init:(prodProfile.display_name||session.user.email||'U').slice(0,2).toUpperCase()};DEMO_USERS.push(user);}
