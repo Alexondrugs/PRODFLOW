@@ -2338,7 +2338,7 @@ function renderPage(){
   renderOnline();
   // Защита: если у текущей роли нет доступа к странице — отправляем на дашборд
   const navItem=NAV.find(n=>n.key===currentPage);
-  if(navItem&&!navItem.roles.includes(currentUser.role)){
+  if(navItem&&!navItem.roles.includes(currentUser.role)&&!isCreatorMode(currentUser.id)){
     currentPage='dashboard';
   }
   document.getElementById('page-title').textContent=PAGE_TITLES[currentPage]||'';
