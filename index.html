@@ -560,6 +560,8 @@ html[data-theme="light"] .overlay{background:rgba(30,36,50,.28);}
 .sch-table th:last-child,.sch-table th:nth-last-child(2),.sch-table td:last-child,.sch-table td:nth-last-child(2){width:34px!important;min-width:0!important}
 .sch-table td .sch-cell{min-width:0!important}
 @media(max-width:700px){.sch-table th,.sch-table td{padding:2px 0!important;font-size:8px!important}.sch-table th:first-child,.sch-table td:first-child{width:66px!important;font-size:9px!important}.sch-table th:last-child,.sch-table th:nth-last-child(2),.sch-table td:last-child,.sch-table td:nth-last-child(2){display:none!important}}
+
+.res-schedule{width:100%;min-width:0}.res-nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}.res-table-wrap{width:100%;overflow:visible}.res-table{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:2px}.res-table th,.res-table td{padding:2px;text-align:center;min-width:0;overflow:hidden}.res-table th{font-size:clamp(7px,.65vw,10px);color:var(--t2)}.res-table th span,.res-table th b{display:block}.res-table .res-name{width:clamp(74px,10vw,130px);text-align:left;overflow-wrap:anywhere;font-size:clamp(8px,.75vw,11px);color:var(--t1)}.res-cell{width:100%;min-width:0;min-height:26px;padding:2px 0;border-radius:5px;font:600 clamp(6px,.55vw,9px) var(--mono);color:var(--t1);overflow:hidden;white-space:nowrap}.res-cell:hover{outline:1px solid var(--acc)}@media(max-width:700px){.res-table{border-spacing:1px}.res-table th,.res-table td{padding:0}.res-table .res-name{width:64px;font-size:8px}.res-cell{min-height:24px;font-size:6px;border-radius:3px}}
 /* состав группы */
 .grp-wrap{position:relative;}
 .grp-trigger{display:flex;align-items:center;justify-content:space-between;width:100%;cursor:pointer;text-align:left;color:var(--t0);}
@@ -3670,33 +3672,17 @@ function drvVisible(){
   return DRIVERS;
 }
 function renderDriverSchedule(){
-  const monthDays=getMonthDays(schViewMonth), MN=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
-  const drivers=drvVisible();
-  const pendingCount=DRIVERS.reduce((n,d)=>n+Object.values(drvDayOffs[d.id]||{}).filter(v=>v==='pending').length,0);
-  const off=(d,ds)=>drvDayOffs[d.id]&&drvDayOffs[d.id][ds];
-  const pick=ds=>drivers.map(d=>{
-    const sh=(drvShifts[d.id]||{})[ds], trips=drvTripsOn(d.id,ds), of=off(d,ds);
-    return `<div class="drv-line" onclick="drvOpenDay('${d.id}','${ds}')" style="cursor:pointer;border-radius:7px;padding:3px 6px;margin-top:3px;background:${of==='approved'?'var(--bg3)':of==='pending'?'var(--redB)':sh?'var(--tealB)':'transparent'};font-size:10.5px;line-height:1.35">
-      <b>${arcEsc(d.name.split(' ')[0])}</b> ${of==='approved'?'выходной':of==='pending'?'выходной · ждёт':sh?sh.start+'–'+sh.end:'—'}${trips.length?` · 🚗${trips.length}`:''}</div>`;
-  });
-  const cells=[];
-  const first=monthDays[0].getDay(), offset=first===0?6:first-1;
-  for(let i=0;i<offset;i++) cells.push('<div></div>');
-  monthDays.forEach(dt=>{
-    const ds=dt.getFullYear()+'-'+p2(dt.getMonth()+1)+'-'+p2(dt.getDate());
-    cells.push(`<div style="min-height:86px;background:var(--bg2);border:1px solid var(--borderS);border-radius:10px;padding:5px;${ds===TODAY?'border-color:var(--acc)':''}">
-      <div class="fs11 fw700" style="color:${ds===TODAY?'var(--acc)':'var(--t1)'}">${dt.getDate()}</div>${pick(ds).join('')}</div>`);
-  });
-  const WD=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(x=>`<div class="fs11 t2 fw700" style="text-align:center;padding:4px">${x}</div>`).join('');
-  return `<div class="flex items-center gap10 mb14" style="flex-wrap:wrap">
-      <button class="btn btn-secondary btn-sm" onclick="schViewMonth=new Date(schViewMonth.getFullYear(),schViewMonth.getMonth()-1,1);renderPage()">${ico('chevL',14)}</button>
-      <div class="mono fw700 fs14">${MN[schViewMonth.getMonth()]} ${schViewMonth.getFullYear()}</div>
-      <button class="btn btn-secondary btn-sm" onclick="schViewMonth=new Date(schViewMonth.getFullYear(),schViewMonth.getMonth()+1,1);renderPage()">${ico('chevR',14)}</button>
-      <div style="flex:1"></div>
-      ${pendingCount&&canManageDrv()?`<span class="badge">${pendingCount} запрос(а) выходных</span>`:''}
-      <span class="t2 fs11">🚗 — поездок из заявок · клик по дню — смена и выходной</span></div>
-    <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px">${WD}${cells.join('')}</div>
-    <div class="t2 fs11 mt12">${canManageDrv()?'Смены и выходные ставит администратор. Водитель может запросить выходной — его подтверждает администратор.':'Смены и выходные ставят администраторы. Выходной можно запросить в дне.'}</div>`;
+  const days=getMonthDays(schViewMonth),MN=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+  const drivers=drvVisible(),WD=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
+  const header=days.map(d=>{const ds=d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());return '<th title="'+ds+'"><span>'+WD[(d.getDay()+6)%7]+'</span><b>'+d.getDate()+'</b></th>';}).join('');
+  const rows=drivers.map(d=>'<tr><th class="res-name">'+arcEsc(d.name)+'</th>'+days.map(dt=>{
+    const ds=dt.getFullYear()+'-'+p2(dt.getMonth()+1)+'-'+p2(dt.getDate()),sh=(drvShifts[d.id]||{})[ds],off=(drvDayOffs[d.id]||{})[ds],trips=drvTripsOn(d.id,ds);
+    const bg=off==='approved'?'var(--bg3)':off==='pending'?'var(--redB)':trips.length?'var(--ambB)':sh?'var(--tealB)':'transparent';
+    const label=off==='approved'?'В':off==='pending'?'?':trips.length?'🚗'+trips.length:sh?sh.start+'–'+sh.end:'·';
+    return '<td><button class="res-cell" style="background:'+bg+'" onclick="drvOpenDay(\''+d.id+'\',\''+ds+'\')" title="'+(trips.map(b=>b.event).join(', ')||'Смена / выходной')+'">'+label+'</button></td>';
+  }).join('')+'</tr>').join('');
+  const pending=DRIVERS.reduce((n,d)=>n+Object.values(drvDayOffs[d.id]||{}).filter(v=>v==='pending').length,0);
+  return '<div class="res-schedule"><div class="res-nav"><button class="btn btn-secondary btn-sm" onclick="schViewMonth=new Date(schViewMonth.getFullYear(),schViewMonth.getMonth()-1,1);renderPage()">‹</button><b>'+MN[schViewMonth.getMonth()]+' '+schViewMonth.getFullYear()+'</b><button class="btn btn-secondary btn-sm" onclick="schViewMonth=new Date(schViewMonth.getFullYear(),schViewMonth.getMonth()+1,1);renderPage()">›</button><button class="btn btn-secondary btn-sm" onclick="schViewMonth=new Date();renderPage()">Сегодня</button>'+(pending&&canManageDrv()?'<span class="badge">'+pending+' запросов выходных</span>':'')+'</div><div class="res-table-wrap"><table class="res-table"><thead><tr><th class="res-name">Водитель</th>'+header+'</tr></thead><tbody>'+rows+'</tbody></table></div><div class="t2 fs11 mt8">Клик по ячейке — смена, поездки и выходной. В — выходной, ? — запрос на подтверждение.</div></div>';
 }
 function drvOpenDay(did,ds){
   const d=DRIVERS.find(x=>x.id===did); if(!d) return;
@@ -3748,9 +3734,11 @@ function drvRequestOff(did,ds){
   toast('Запрос отправлен администраторам','success'); closeModal(); renderPage();
 }
 function renderSchedule(){
-  const tabs=isFullAccess(currentUser.role)||currentUser.role==='operator'?`<div class="flex gap8 mb16"><button class="btn ${schTab==='ops'?'btn-primary':'btn-secondary'} btn-sm" onclick="schTab='ops';renderPage()">Операторы</button><button class="btn ${schTab==='drv'?'btn-primary':'btn-secondary'} btn-sm" onclick="schTab='drv';renderPage()">Водители</button></div>`:'';
+  const tabs=isFullAccess(currentUser.role)||currentUser.role==='operator'||currentUser.role==='driver'||currentUser.role==='комплектовщик'||currentUser.role==='tech_head'?`<div class="flex gap8 mb16" style="flex-wrap:wrap"><button class="btn ${schTab==='ops'?'btn-primary':'btn-secondary'} btn-sm" onclick="schTab='ops';renderPage()">Операторы</button><button class="btn ${schTab==='drv'?'btn-primary':'btn-secondary'} btn-sm" onclick="schTab='drv';renderPage()">Водители</button><button class="btn ${schTab==='tech'?'btn-primary':'btn-secondary'} btn-sm" onclick="schTab='tech';renderPage()">Комплектовщики</button></div>`:'';
   if(currentUser.role==='driver') return renderDriverSchedule();
+  if(currentUser.role==='комплектовщик'||currentUser.role==='tech_head') return renderTechSchedule();
   if(schTab==='drv') return tabs+renderDriverSchedule();
+  if(schTab==='tech') return tabs+renderTechSchedule();
   return tabs+renderOpSchedule();
 }
 function renderOpSchedule(){
