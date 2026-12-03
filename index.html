@@ -552,6 +552,14 @@ html[data-theme="light"] .overlay{background:rgba(30,36,50,.28);}
 @media(max-width:820px){.prod-dashboard-grid{grid-template-columns:1fr}.prod-hero{align-items:flex-start}.prod-hero-date{max-width:160px}}
 @media(max-width:560px){.prod-dashboard{gap:12px}.prod-hero{padding:16px;flex-direction:column;gap:12px}.prod-hero h1{font-size:21px}.prod-hero-date{align-items:flex-start;text-align:left}.prod-kpi-grid{gap:8px}.prod-kpi{padding:12px}.prod-kpi strong{font-size:23px}.prod-shoot-row,.prod-task-row{padding:10px;gap:8px}.prod-shoot-status{max-width:100px}.prod-shoot-status small{display:none}.prod-dashboard .qchip{min-width:150px}}
 
+
+/* Responsive schedule fit: no horizontal scrolling on desktop or mobile */
+.sch-table{min-width:0!important;width:100%!important;table-layout:fixed!important}
+.sch-table th,.sch-table td{padding:3px 1px!important;font-size:clamp(8px,.72vw,11px)!important;overflow:hidden}
+.sch-table th:first-child,.sch-table td:first-child{width:clamp(76px,10vw,118px)!important;min-width:0!important;white-space:normal;overflow-wrap:anywhere}
+.sch-table th:last-child,.sch-table th:nth-last-child(2),.sch-table td:last-child,.sch-table td:nth-last-child(2){width:34px!important;min-width:0!important}
+.sch-table td .sch-cell{min-width:0!important}
+@media(max-width:700px){.sch-table th,.sch-table td{padding:2px 0!important;font-size:8px!important}.sch-table th:first-child,.sch-table td:first-child{width:66px!important;font-size:9px!important}.sch-table th:last-child,.sch-table th:nth-last-child(2),.sch-table td:last-child,.sch-table td:nth-last-child(2){display:none!important}}
 /* состав группы */
 .grp-wrap{position:relative;}
 .grp-trigger{display:flex;align-items:center;justify-content:space-between;width:100%;cursor:pointer;text-align:left;color:var(--t0);}
@@ -5837,9 +5845,10 @@ function taskSubsHtml(t){
   </div>`;
 }
 function taskExtraHtml(t){
-  const b=taskShoot(t);
+  const linked=taskShoots(t);
+  const b=linked[0]||null;
   const plot=t.plot?`<div style="background:var(--bg2);border-radius:8px;padding:10px 13px;margin-bottom:12px"><div class="field-label">СЮЖЕТ</div><div class="fw600">${arcEsc(t.plot)}</div></div>`:'';
-  const shoot=b?`<div style="background:var(--bg2);border-radius:8px;padding:10px 13px;margin-bottom:12px"><div class="field-label">СЪЁМКА</div><div class="fw600 fs13">${arcDMY(b.date)} · ${arcEsc(b.event||b.topic||'')}</div><div class="t2 fs11 mt2">${arcEsc(b.location||'')}${b.depTime?' · выезд '+b.depTime:''}</div></div>`:'';
+  const shoot=linked.length?`<div style="background:var(--bg2);border-radius:8px;padding:10px 13px;margin-bottom:12px"><div class="field-label">СЪЁМКИ ПО ЗАДАЧЕ · ${linked.length}</div>${linked.map(x=>`<button class="flex items-center justify-between" style="width:100%;text-align:left;background:var(--bg3);border-radius:7px;padding:8px 10px;margin-top:5px" onclick="closeModal();openBkDetail('${x.id}')"><span><b class="fs13">${arcDMY(x.date)} · ${arcEsc(x.event||x.topic||'')}</b><small class="t2 fs11" style="display:block">${arcEsc(x.location||'')}</small></span>${ico('chevR',13)}</button>`).join('')}</div>`:'';
   return plot+shoot+taskSubsHtml(t)+histBar('task',t.id);
 }
 function reopenTask(tid){ closeModal(); renderPage(); openTaskDetail(tid); }
