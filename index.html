@@ -781,44 +781,19 @@ function isFullAccess(r){ return r==='admin'||r==='admin_head'||isDirLike(r); }
 // Роли «Руководитель», «Директор», «Администратор», «Руководитель администрации» назначает только создатель системы
 const CREATOR_ONLY_ROLES=['director','gen_producer','creator','gen_producer','creator','admin','admin_head','manager'];
 // Режим создателя — отдельный повышенный режим владельца организации.
-const creatorModeOn={}, creatorBaseRole={};
+// Режим создателя определяется только назначенной системной ролью из профиля.
 function isCreatorMode(uid){
   const u=DEMO_USERS.find(x=>String(x.id)===String(uid));
-  if(!u) return false;
-  return creatorModeOn[uid]===true;
+  return !!u&&u.role==='creator';
 }
-function canToggleCreatorMode(uid){
-  const u=DEMO_USERS.find(x=>String(x.id)===String(uid));
-  return !!u&&(u.role==='creator'||(String(uid)===String(currentUser?.id)&&prodOrgRole==='owner')||creatorBaseRole[uid]!==undefined);
-}
-function toggleCreatorMode(){
-  const uid=currentUser.id;
-  if(!canToggleCreatorMode(uid)) return;
-  if(isCreatorMode(uid)){
-    currentUser.role=creatorBaseRole[uid]||prodProfile?.app_role||'director';
-    delete creatorBaseRole[uid];
-    creatorModeOn[uid]=false;
-  }else{
-    creatorBaseRole[uid]=currentUser.role;
-    creatorModeOn[uid]=true;
-    currentUser.role='creator';
-  }
-  toast(isCreatorMode(uid)?'Режим создателя включён':'Возвращён обычный режим: '+(ROLE_LABELS[currentUser.role]||currentUser.role),'info');
-  renderModeChip();
-  renderNav();
-  renderPage();
-}
-function renderModeChip(){
-  const el=document.getElementById('mode-chip'); if(!el) return;
-  if(!canToggleCreatorMode(currentUser.id)){ el.innerHTML=''; return; }
-  const on=isCreatorMode(currentUser.id);
-  el.innerHTML=`<button onclick="toggleCreatorMode()" title="Режим создателя: назначение руководителей, директора и администраторов, правка любой информации" style="border:1px solid ${on?'var(--acc)':'var(--border)'};background:${on?'var(--accB)':'transparent'};color:${on?'var(--acc)':'var(--t2)'};border-radius:20px;padding:4px 10px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap">${on?'⚡ Создатель':'Создатель: выкл'}</button>`;
-}
+function canToggleCreatorMode(){ return false; }
+function toggleCreatorMode(){ toast('Роль создателя назначается через управление сотрудниками владельцем организации.','warning'); }
+function renderModeChip(){ const el=document.getElementById('mode-chip'); if(el) el.innerHTML=''; }
 // Назначение ролей: создатель/директор/генпродюсер/рук. администрации — любые (кроме «Создатель»), администратор — рядовые
 function canAssignRole(assignerUid, targetRole){
   const u=DEMO_USERS.find(x=>String(x.id)===String(assignerUid)); if(!u) return false;
   // Системную роль «Создатель» нельзя раздавать сотрудникам из интерфейса организации.
-  if(targetRole==='creator') return u.role==='creator';
+  if(targetRole==='creator') return u.role==='creator'||(String(assignerUid)===String(currentUser?.id)&&prodOrgRole==='owner');
   if(isCreatorMode(assignerUid)) return true;
   if(isDirLike(u.role)||u.role==='admin_head') return true;
   if(u.role==='admin') return !CREATOR_ONLY_ROLES.includes(targetRole);
@@ -7681,7 +7656,7 @@ async function prodPersistBookings(){if(!prodOrgId)return;try{const rows=booking
 async function prodPersistEquipment(){if(!prodOrgId)return;try{const rows=EQUIPMENT_PARK.map(x=>({organization_id:prodOrgId,legacy_id:String(x.id),name:x.model||x.name||String(x.id),category:x.category||null,status:x.status||'available',payload:x,updated_at:new Date().toISOString()}));if(rows.length){const r=await prodSb.from('production_equipment').upsert(rows,{onConflict:'organization_id,legacy_id'});if(r.error)throw r.error;}}catch(e){console.error('PRODFLOW equipment sync:',e);toast('Не удалось сохранить парк техники: '+e.message,'error');}}
 function prodScheduleSync(){if(!prodOrgId)return;if(prodSyncTimer)clearTimeout(prodSyncTimer);prodSyncTimer=setTimeout(async()=>{await prodPersistTasks();if(['owner','admin'].includes(prodOrgRole))await prodPersistProjects();if(typeof canCreateBooking==='function'&&canCreateBooking())await prodPersistBookings();if(typeof canManageTechList==='function'&&canManageTechList())await prodPersistEquipment();},900);}
 async function prodSignOut(){await prodSb.auth.signOut();location.reload();}
-async function prodAddInvite(){if(!prodOrgId||!['director','gen_producer','admin_head','admin','creator'].includes(currentUser.role))return;const email=prompt('Рабочая почта сотрудника:');if(!email)return;const staff=DEMO_USERS.filter(x=>x.email===email);const role=prompt('Роль: director, gen_producer, admin_head, admin, manager, producer, operator, driver, member, viewer',staff[0]?.role||'producer');if(!role)return;const r=await prodSb.rpc('create_staff_invite',{p_email:email,p_legacy_user_id:staff[0]?.id||'',p_app_role:role});if(r.error){alert(r.error.message);return;}const token=r.data;try{await navigator.clipboard.writeText(token);}catch(e){}alert('Приглашение создано. Код скопирован (если браузер разрешил копирование). Передайте сотруднику код и адрес PRODFLOW. Код действует 7 дней.');}
+async function prodAddInvite(){if(!prodOrgId||!['director','gen_producer','admin_head','admin','creator'].includes(currentUser.role))return;const email=prompt('Рабочая почта сотрудника:');if(!email)return;const staff=DEMO_USERS.filter(x=>x.email===email);const role=prompt('Роль: director, gen_producer, admin_head, admin, manager, producer, operator, driver, комплектовщик, tech_head, member, viewer, creator (только владелец)',staff[0]?.role||'producer');if(!role)return;const r=await prodSb.rpc('create_staff_invite',{p_email:email,p_legacy_user_id:staff[0]?.id||'',p_app_role:role});if(r.error){alert(r.error.message);return;}const token=r.data;try{await navigator.clipboard.writeText(token);}catch(e){}alert('Приглашение создано. Код скопирован (если браузер разрешил копирование). Передайте сотруднику код и адрес PRODFLOW. Код действует 7 дней.');}
 function prodAddInviteButton(){const h=document.getElementById('header');if(!h)return;if(['director','gen_producer','admin_head','admin','creator'].includes(currentUser.role)&&!document.getElementById('prodflow-invite-btn')){const b=document.createElement('button');b.id='prodflow-invite-btn';b.textContent='Пригласить сотрудника';b.onclick=prodAddInvite;h.appendChild(b);}if(!document.getElementById('prodflow-signout-btn')){const o=document.createElement('button');o.id='prodflow-signout-btn';o.textContent='Выйти';o.style.cssText='border:1px solid var(--border);background:var(--bg2);color:var(--t1);border-radius:8px;padding:6px 10px;font-size:11px;cursor:pointer;margin-left:8px';o.onclick=prodSignOut;h.appendChild(o);}}
 async function initProdflowAuth(){
   prodAuthUi();const app=document.getElementById('app');if(app)app.style.display='none';
