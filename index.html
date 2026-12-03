@@ -2199,7 +2199,7 @@ const NAV=[
   {key:'bookings',    label:'Заявки на съёмку',    icon:'file',    roles:['director','gen_producer','admin_head','admin','manager','producer','driver','creator']},
   {key:'archive',     label:'Архив',               icon:'archive', roles:['director','gen_producer','admin_head','admin','manager','producer','operator','driver','комплектовщик','tech_head','creator']},
   {key:'equipment',   label:'Техника',             icon:'box',     roles:['director','gen_producer','admin_head','operator','комплектовщик','tech_head','creator']},
-  {key:'schedule',    label:'График',              icon:'camera',  roles:['director','gen_producer','admin_head','admin','operator','driver','creator']},
+  {key:'schedule',    label:'График',              icon:'camera',  roles:['director','gen_producer','admin_head','admin','operator','driver','комплектовщик','tech_head','creator']},
   {key:'team',        label:'Команда',             icon:'users',   roles:['director','gen_producer','admin_head','admin','manager','producer','tech_head','creator']},
   {key:'chat',        label:'Чат',                 icon:'chat',    roles:['director','gen_producer','admin_head','admin','manager','producer','operator','driver','комплектовщик','tech_head','creator']},
   {key:'reports',     label:'Отчёты',              icon:'chart',   roles:['director','gen_producer','admin_head','admin','manager','producer','operator','driver','комплектовщик','tech_head','creator']},
@@ -3733,6 +3733,31 @@ function drvRequestOff(did,ds){
   DEMO_USERS.filter(u=>['admin','admin_head'].includes(u.role)).forEach(u=>notifyUser(u.id,`Водитель ${d.name} просит выходной ${arcDMY(ds)}`,'warning','booking'));
   toast('Запрос отправлен администраторам','success'); closeModal(); renderPage();
 }
+
+const techShifts={};
+function techRoster(){return currentUser.role==='комплектовщик'?DEMO_USERS.filter(u=>u.id===currentUser.id):DEMO_USERS.filter(u=>u.role==='комплектовщик');}
+function renderTechSchedule(){
+ const days=getMonthDays(schViewMonth),people=techRoster(),MN=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'],WD=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
+ const header=days.map(d=>'<th><span>'+WD[(d.getDay()+6)%7]+'</span><b>'+d.getDate()+'</b></th>').join('');
+ const rows=people.map(u=>'<tr><th class="res-name">'+arcEsc(u.name)+'</th>'+days.map(dt=>{
+  const ds=dt.getFullYear()+'-'+p2(dt.getMonth()+1)+'-'+p2(dt.getDate()),sh=(techShifts[u.id]||{})[ds];
+  const jobs=bookings.filter(b=>b.date===ds&&((b.techUserIds||[]).includes(u.id)||(b.kit&&b.kit.assigneeId===u.id)));
+  return '<td><button class="res-cell" style="background:'+(jobs.length?'var(--ambB)':sh?'var(--tealB)':'transparent')+'" onclick="techOpenDay(\''+u.id+'\',\''+ds+'\')">'+(jobs.length?'● '+jobs.length:sh?(sh.start+'–'+sh.end):'·')+'</button></td>';
+ }).join('')+'</tr>').join('');
+ return '<div class="res-schedule"><div class="res-nav"><button class="btn btn-secondary btn-sm" onclick="schViewMonth=new Date(schViewMonth.getFullYear(),schViewMonth.getMonth()-1,1);renderPage()">‹</button><b>'+MN[schViewMonth.getMonth()]+' '+schViewMonth.getFullYear()+'</b><button class="btn btn-secondary btn-sm" onclick="schViewMonth=new Date(schViewMonth.getFullYear(),schViewMonth.getMonth()+1,1);renderPage()">›</button><button class="btn btn-secondary btn-sm" onclick="schViewMonth=new Date();renderPage()">Сегодня</button></div><div class="res-table-wrap"><table class="res-table"><thead><tr><th class="res-name">Комплектовщик</th>'+header+'</tr></thead><tbody>'+(rows||'<tr><td colspan="'+(days.length+1)+'" class="t2">Сотрудники технической службы пока не добавлены</td></tr>')+'</tbody></table></div><div class="t2 fs11 mt8">Клик по дню — установить рабочую смену или посмотреть назначенные задачи.</div></div>';
+}
+function techOpenDay(uid,ds){
+ const u=DEMO_USERS.find(x=>x.id===uid);if(!u)return;
+ const sh=(techShifts[uid]||{})[ds]||{start:'',end:''},jobs=bookings.filter(b=>b.date===ds&&((b.techUserIds||[]).includes(uid)||(b.kit&&b.kit.assigneeId===uid)));
+ modal('techday',u.name+' · '+arcDMY(ds),'<div class="mb12">'+(jobs.map(b=>'<div class="card p10 mb6">'+arcEsc(b.event||'Съёмка')+' · '+arcEsc(b.location||'')+'</div>').join('')||'<div class="t2 fs12">Назначенных задач нет</div>')+'</div>'+(canManageDrv()?'<div class="grid-2"><div class="field"><label class="field-label">Начало смены</label><input id="tech-st" type="time" class="inp" value="'+sh.start+'"></div><div class="field"><label class="field-label">Конец смены</label><input id="tech-en" type="time" class="inp" value="'+sh.end+'"></div></div><button class="btn btn-primary" onclick="techSaveShift(\''+uid+'\',\''+ds+'\')">Сохранить смену</button>':'<div class="t2 fs12">Просмотр графика</div>'),460);
+}
+function techSaveShift(uid,ds){
+ if(deny(canManageDrv()))return;
+ const start=document.getElementById('tech-st').value,end=document.getElementById('tech-en').value;
+ if(!start||!end){toast('Укажите начало и конец смены','error');return;}
+ techShifts[uid]=techShifts[uid]||{};techShifts[uid][ds]={start,end};closeModal();renderPage();toast('Смена комплектовщика сохранена','success');
+}
+
 function renderSchedule(){
   const tabs=isFullAccess(currentUser.role)||currentUser.role==='operator'||currentUser.role==='driver'||currentUser.role==='комплектовщик'||currentUser.role==='tech_head'?`<div class="flex gap8 mb16" style="flex-wrap:wrap"><button class="btn ${schTab==='ops'?'btn-primary':'btn-secondary'} btn-sm" onclick="schTab='ops';renderPage()">Операторы</button><button class="btn ${schTab==='drv'?'btn-primary':'btn-secondary'} btn-sm" onclick="schTab='drv';renderPage()">Водители</button><button class="btn ${schTab==='tech'?'btn-primary':'btn-secondary'} btn-sm" onclick="schTab='tech';renderPage()">Комплектовщики</button></div>`:'';
   if(currentUser.role==='driver') return renderDriverSchedule();
