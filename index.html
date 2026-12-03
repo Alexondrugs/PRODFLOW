@@ -3051,9 +3051,8 @@ function dropTask(e,status){
   e.preventDefault();
   if(!draggedTaskId)return;
   if(deny(canChangeTaskId(draggedTaskId))){draggedTaskId=null;return;}
-  tasks=tasks.map(t=>t.id===draggedTaskId?{...t,status,doneAt:status==='done'?TODAY:null,keepActive:false}:t);
-  draggedTaskId=null;
-  renderPage();
+  tasks=tasks.map(t=>t.id===draggedTaskId?{...t,status,doneAt:status==='done'?TODAY:null,completedAt:status==='done'?new Date().toISOString():null,keepActive:false}:t);
+  draggedTaskId=null;renderPage();
 }
 function filterTasks(q){
   // Оперативная перефильтрация колонок
@@ -4660,7 +4659,7 @@ function renderReportsMain(){
   const barOps=OPERATORS.map(op=>({name:op.name.split(' ')[0],count:scopedBookings.filter(b=>bkHasOp(b,op.id)).length}));
   const maxB=Math.max(...barOps.map(b=>b.count),1);
   const kpiPeople=DEMO_USERS.filter(u=>u.role!=='admin_head');
-  const kpiRows=kpiPeople.map(u=>{const own=scopedTasks.filter(t=>String(t.assignee||t.assigneeId||'')===String(u.id));const finished=own.filter(t=>t.status==='done');const onTime=finished.filter(t=>!t.due||String(t.due)>=String((t.completedAt||t.doneAt||TODAY).slice(0,10)));const shoots=scopedBookings.filter(b=>bkHasOp(b,u.id)||(String(b.driverId||'')===String(u.id))||(b.techUserIds||[]).map(String).includes(String(u.id))||(String(b.producerId||b.createdBy||'')===String(u.id)));return {u,assigned:own.length,done:finished.length,onTime:finished.length?Math.round(onTime.length/finished.length*100):null,shoots:shoots.length};});
+  const kpiRows=kpiPeople.map(u=>{const own=scopedTasks.filter(t=>String(t.assignee||t.assigneeId||'')===String(u.id));const activeOwn=own.filter(t=>t.status!=='cancelled'&&t.status!=='canceled');const finished=own.filter(t=>t.status==='done');const onTime=finished.filter(t=>{const h=(PROD_TASK_HISTORY||[]).find(e=>String(e.legacy_task_id||'')===String(t.id)&&e.event_type==='completed');const actual=h?.created_at||t.completedAt||null;return !!actual&&(!t.due||String(t.due)>=String(actual).slice(0,10));});const shoots=scopedBookings.filter(b=>bkHasOp(b,u.id)||(String(b.driverId||'')===String(u.id))||(b.techUserIds||[]).map(String).includes(String(u.id))||(String(b.producerId||b.createdBy||'')===String(u.id)));return {u,assigned:activeOwn.length,done:finished.length,onTime:finished.length?Math.round(onTime.length/finished.length*100):null,shoots:shoots.length};});
 
   return`
   ${scopeLabel?`<div class="info-box info-box-acc mb16 fs12">${ico('info',14,'var(--acc)')} <span style="margin-left:6px">${scopeLabel}</span></div>`:''}
@@ -4697,7 +4696,7 @@ function renderReportsMain(){
       </div>
     </div>
   </div>
-  <div class="card p18 mt16"><div class="flex items-center justify-between mb12" style="gap:10px;flex-wrap:wrap"><div class="fw700 fs14">KPI сотрудников</div><span class="t2 fs11">По задачам и участию в съёмках · руководитель администрации исключён</span></div><div style="overflow-x:auto"><table class="grid-table"><thead><tr><th>Сотрудник</th><th>Должность</th><th>Задач</th><th>Выполнено</th><th>В срок</th><th>Съёмок</th></tr></thead><tbody>${kpiRows.map(r=>`<tr><td><b>${arcEsc(r.u.name)}</b></td><td>${arcEsc(ROLE_LABELS[r.u.role]||r.u.role)}</td><td class="mono">${r.assigned}</td><td class="mono">${r.done}</td><td class="mono">${r.onTime===null?'—':r.onTime+'%'}</td><td class="mono">${r.shoots}</td></tr>`).join('')}</tbody></table></div><div class="t2 fs11 mt8">Показатели рассчитываются по назначенным задачам и найденным связям с заявками. Процент выполнения в срок показывается только при наличии фактической даты завершения; для полного KPI необходимо вести историю изменений и причин отмен.</div></div>`;
+  <div class="card p18 mt16"><div class="flex items-center justify-between mb12" style="gap:10px;flex-wrap:wrap"><div class="fw700 fs14">KPI сотрудников</div><span class="t2 fs11">По задачам и участию в съёмках · руководитель администрации исключён</span></div><div style="overflow-x:auto"><table class="grid-table"><thead><tr><th>Сотрудник</th><th>Должность</th><th>Задач</th><th>Выполнено</th><th>В срок</th><th>Съёмок</th></tr></thead><tbody>${kpiRows.map(r=>`<tr><td><b>${arcEsc(r.u.name)}</b></td><td>${arcEsc(ROLE_LABELS[r.u.role]||r.u.role)}</td><td class="mono">${r.assigned}</td><td class="mono">${r.done}</td><td class="mono">${r.onTime===null?'—':r.onTime+'%'}</td><td class="mono">${r.shoots}</td></tr>`).join('')}</tbody></table></div><div class="t2 fs11 mt8">Показатели учитывают историю изменений, фактическое время завершения и причины отмен/переносов. Для задач, созданных до включения аудита, прошлые события не восстанавливаются.</div></div>`;
 }
 
 // SETTINGS
@@ -5562,7 +5561,9 @@ function openTaskDetail(tid){
       </div>
     </div>`:''}
     ${canArchiveTask(t)?`<div class="mb16"><button class="btn btn-secondary btn-sm" onclick="archiveTaskManual('${t.id}')">${ico('archive',13)} В архив</button></div>`:''}
-    <div>
+    ${canEdit?`<div class="flex gap8 mb14" style="flex-wrap:wrap"><button class="btn btn-secondary btn-sm" onclick="changeTaskDue('${t.id}')">Перенести срок</button><button class="btn btn-danger btn-sm" onclick="cancelProductionTask('${t.id}')">Отменить задачу</button></div>`:''}
+  ${renderTaskHistory(t.id)}
+  <div>
           ${taskExtraHtml(t)}
 <div class="fw700 fs13 mb10">Комментарии</div>
       <div class="info-box" style="background:var(--bg2);border-radius:8px;margin-bottom:10px">
@@ -5579,9 +5580,33 @@ function openTaskDetail(tid){
 
 function changeTaskStatus(tid,status){
   if(deny(canChangeTaskId(tid)))return;
-  tasks=tasks.map(t=>t.id===tid?{...t,status,doneAt:status==='done'?TODAY:null,keepActive:false}:t);
-  closeModal();
-  renderPage();
+  const t=tasks.find(x=>x.id===tid);if(!t)return;
+  const next={...t,status,doneAt:status==='done'?TODAY:null,keepActive:false};
+  if(status==='done')next.completedAt=new Date().toISOString();
+  tasks=tasks.map(x=>x.id===tid?next:x);
+  closeModal();renderPage();
+}
+function cancelProductionTask(tid){
+  if(deny(canChangeTaskId(tid)))return;
+  const reason=prompt('Укажите причину отмены задачи (обязательно):');if(reason===null)return;
+  if(!reason.trim()){toast('Причина отмены обязательна','error');return;}
+  tasks=tasks.map(t=>t.id===tid?{...t,status:'cancelled',cancelReason:reason.trim(),payload:{...(t.payload||{}),cancelReason:reason.trim()}}:t);
+  closeModal();renderPage();
+}
+function changeTaskDue(tid){
+  if(deny(canChangeTaskId(tid)))return;
+  const t=tasks.find(x=>x.id===tid);if(!t)return;
+  const nextDue=prompt('Новый срок (ГГГГ-ММ-ДД):',t.due||'');if(nextDue===null)return;
+  if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(nextDue)){toast('Укажите дату в формате ГГГГ-ММ-ДД','error');return;}
+  const reason=prompt('Причина переноса срока (обязательно):');if(reason===null)return;
+  if(!reason.trim()){toast('Причина переноса обязательна','error');return;}
+  tasks=tasks.map(x=>x.id===tid?{...x,due:nextDue,dueChangeReason:reason.trim(),payload:{...(x.payload||{}),dueChangeReason:reason.trim()}}:x);
+  closeModal();renderPage();
+}
+function renderTaskHistory(tid){
+  const rows=(PROD_TASK_HISTORY||[]).filter(x=>String(x.legacy_task_id||'')===String(tid)||String(x.task_id||'')===String((tasks.find(t=>t.id===tid)||{}).dbId||''));
+  if(!rows.length)return `<div class="card p12 mb14"><div class="fw700 fs12 mb6">История задачи</div><div class="t2 fs11">История начнёт накапливаться после сохранения изменений. Старые события задним числом восстановить нельзя.</div></div>`;
+  return `<div class="card p12 mb14"><div class="fw700 fs12 mb8">История задачи</div><div style="display:flex;flex-direction:column;gap:8px;max-height:180px;overflow:auto">${rows.slice(0,12).map(h=>`<div style="border-left:2px solid var(--border);padding-left:9px"><div class="fs11 fw600">${arcEsc(({created:'Создана',completed:'Завершена',reopened:'Возобновлена',cancelled:'Отменена',deadline_changed:'Перенесён срок',assignee_changed:'Изменён исполнитель',status_changed:'Изменён статус',task_updated:'Изменена задача'}[h.event_type]||h.event_type))}</div><div class="t2 fs11">${formatDate(String(h.created_at||'').slice(0,10))} ${String(h.created_at||'').slice(11,16)}${h.reason?' · '+arcEsc(h.reason):''}</div></div>`).join('')}</div></div>`;
 }
 
 function addComment(){
@@ -7638,6 +7663,7 @@ async function prodStartSession(session){
   const app=document.getElementById('app');if(app)app.style.display='';
   renderPage();prodAddInviteButton();
 }
+let PROD_TASK_HISTORY=[];
 async function prodLoadDomainData(){
   const tables=['production_programs','production_program_members','production_pilots','production_tasks','production_bookings','production_staff','production_equipment'];
   const data={};
@@ -7668,10 +7694,12 @@ async function prodLoadDomainData(){
   PROGRAMS=pr.data.map(x=>x.payload&&Object.keys(x.payload).length?x.payload:{id:x.legacy_id,name:x.name,slug:x.slug,description:x.description,status:x.status});
   PROGRAM_MEMBERS=pm.data.map(x=>x.payload&&Object.keys(x.payload).length?x.payload:{id:x.id,programId:x.payload?.program_legacy_id,userId:x.user_legacy_id,position:x.position,status:x.status});
   PROJECTS=pi.data.map(x=>x.payload&&Object.keys(x.payload).length?x.payload:{id:x.legacy_id,name:x.name,status:x.status,manager:x.manager_legacy_id});
-  tasks=ta.data.map(x=>x.payload&&Object.keys(x.payload).length?x.payload:{id:x.legacy_id,title:x.title,status:x.status,priority:x.priority,programId:x.program_legacy_id,assignee:x.assignee_legacy_id,assignedBy:x.assigned_by_legacy_id,due:x.due_date});
+  tasks=ta.data.map(x=>({...((x.payload&&Object.keys(x.payload).length)?x.payload:{id:x.legacy_id,title:x.title,status:x.status,priority:x.priority,programId:x.program_legacy_id,assignee:x.assignee_legacy_id,assignedBy:x.assigned_by_legacy_id,due:x.due_date}),completedAt:x.completed_at||x.payload?.completedAt||null,canceledAt:x.canceled_at||null,cancelReason:x.cancel_reason||x.payload?.cancelReason||'',dueChangeReason:x.due_change_reason||x.payload?.dueChangeReason||''}));
+  const th=await prodSb.from('production_task_history').select('*').eq('organization_id',prodOrgId).order('created_at',{ascending:false}).limit(1500);
+  if(th.error)throw th.error;PROD_TASK_HISTORY=th.data||[];
   bookings=bk.data.map(x=>x.payload&&Object.keys(x.payload).length?x.payload:{id:x.legacy_id,date:x.booking_date,status:x.status,programId:x.program_legacy_id,producerId:x.producer_legacy_id,operatorId:x.operator_legacy_id,driverId:x.driver_legacy_id});
 }
-async function prodPersistTasks(){if(!prodOrgId||prodSyncBusy)return;prodSyncBusy=true;try{const rows=tasks.map(x=>({organization_id:prodOrgId,legacy_id:String(x.id),program_legacy_id:x.programId||null,pilot_legacy_id:x.pilotId||null,title:x.title||'Без названия',status:x.status||'todo',priority:x.priority||'medium',assignee_legacy_id:x.assignee||null,assigned_by_legacy_id:x.assignedBy||null,due_date:x.due||null,payload:x,updated_at:new Date().toISOString()}));if(rows.length){const r=await prodSb.from('production_tasks').upsert(rows,{onConflict:'organization_id,legacy_id'});if(r.error)throw r.error;}}catch(e){console.error('PRODFLOW task sync:',e);toast('Не удалось сохранить задачи в базе: '+e.message,'error');}finally{prodSyncBusy=false;}}
+async function prodPersistTasks(){if(!prodOrgId||prodSyncBusy)return;prodSyncBusy=true;try{const rows=tasks.map(x=>({organization_id:prodOrgId,legacy_id:String(x.id),program_legacy_id:x.programId||null,pilot_legacy_id:x.pilotId||null,title:x.title||'Без названия',status:x.status||'todo',priority:x.priority||'medium',assignee_legacy_id:x.assignee||null,assigned_by_legacy_id:x.assignedBy||null,due_date:x.due||null,cancel_reason:x.cancelReason||x.payload?.cancelReason||null,due_change_reason:x.dueChangeReason||x.payload?.dueChangeReason||null,completed_at:x.status==='done'?(x.completedAt||null):null,payload:x,updated_at:new Date().toISOString()}));if(rows.length){const r=await prodSb.from('production_tasks').upsert(rows,{onConflict:'organization_id,legacy_id'});if(r.error)throw r.error;}}catch(e){console.error('PRODFLOW task sync:',e);toast('Не удалось сохранить задачи в базе: '+e.message,'error');}finally{prodSyncBusy=false;}}
 async function prodPersistProjects(){if(!prodOrgId)return;try{const rows=PROJECTS.map(x=>({organization_id:prodOrgId,legacy_id:String(x.id),name:x.name,status:x.status||'active',manager_legacy_id:x.manager||null,payload:x,updated_at:new Date().toISOString()}));if(rows.length){const r=await prodSb.from('production_pilots').upsert(rows,{onConflict:'organization_id,legacy_id'});if(r.error)throw r.error;}}catch(e){console.error('PRODFLOW project sync:',e);toast('Не удалось сохранить пилоты: '+e.message,'error');}}
 async function prodPersistBookings(){if(!prodOrgId)return;try{const rows=bookings.map(x=>({organization_id:prodOrgId,legacy_id:String(x.id),booking_date:x.date,status:x.status||'draft',program_legacy_id:x.programId||null,producer_legacy_id:x.producerId||null,operator_legacy_id:x.operatorId||null,driver_legacy_id:x.driverId||null,payload:x,updated_at:new Date().toISOString()}));if(rows.length){const r=await prodSb.from('production_bookings').upsert(rows,{onConflict:'organization_id,legacy_id'});if(r.error)throw r.error;}}catch(e){console.error('PRODFLOW booking sync:',e);toast('Не удалось сохранить заявки: '+e.message,'error');}}
 async function prodPersistEquipment(){if(!prodOrgId)return;try{const rows=EQUIPMENT_PARK.map(x=>({organization_id:prodOrgId,legacy_id:String(x.id),name:x.model||x.name||String(x.id),category:x.category||null,status:x.status||'available',payload:x,updated_at:new Date().toISOString()}));if(rows.length){const r=await prodSb.from('production_equipment').upsert(rows,{onConflict:'organization_id,legacy_id'});if(r.error)throw r.error;}}catch(e){console.error('PRODFLOW equipment sync:',e);toast('Не удалось сохранить парк техники: '+e.message,'error');}}
