@@ -3106,7 +3106,7 @@ function renderCalendar(){
       ${renderCalBar()}
       <div class="flex items-center justify-between mb16">
         <button class="btn btn-secondary btn-sm" onclick="calPrev()">${ico('chevL',14)}</button>
-        <div class="fw700 fs15">${MN[month]} ${year}</div>
+        <div class="fw700 fs15">${schedulePeriodLabel()}</div>
         <button class="btn btn-secondary btn-sm" onclick="calNext()">${ico('chevR',14)}</button>
       </div>
       <div class="cal-grid mb4">
@@ -3625,6 +3625,22 @@ function renderMindmap(){
     `;
 }
 // ============ ГРАФИК ВОДИТЕЛЕЙ (смены, поездки из заявок, выходные) ============
+function isMobileSchedule(){return !!(window.matchMedia&&window.matchMedia('(max-width: 768px)').matches);}
+function getResponsiveScheduleDays(){
+ if(!isMobileSchedule()) return getMonthDays(schViewMonth);
+ const base=new Date();base.setDate(base.getDate()-((base.getDay()+6)%7)+(window.opWeekOffset||0)*7);
+ return Array.from({length:7},(_,i)=>{const d=new Date(base);d.setDate(d.getDate()+i);return d;});
+}
+function schedulePeriodLabel(){
+ if(!isMobileSchedule()) return ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'][schViewMonth.getMonth()]+' '+schViewMonth.getFullYear();
+ const d=getResponsiveScheduleDays(),fmt=x=>p2(x.getDate())+'.'+p2(x.getMonth()+1);
+ return fmt(d[0])+' — '+fmt(d[6]);
+}
+function moveSchedulePeriod(delta){
+ if(isMobileSchedule()) window.opWeekOffset=(window.opWeekOffset||0)+delta;
+ else schViewMonth=new Date(schViewMonth.getFullYear(),schViewMonth.getMonth()+delta,1);
+ renderPage();
+}
 let schTab='ops';
 const drvShifts={}; // {driverId:{date:{start,end}}}
 const drvDayOffs={}; // {driverId:{date:'pending'|'approved'}}
@@ -3649,7 +3665,7 @@ function drvVisible(){
   return DRIVERS;
 }
 function renderDriverSchedule(){
-  const days=getMonthDays(schViewMonth),MN=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+  const days=getResponsiveScheduleDays(),MN=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
   const drivers=drvVisible(),WD=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
   const header=days.map(d=>{const ds=d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());return '<th title="'+ds+'"><span>'+WD[(d.getDay()+6)%7]+'</span><b>'+d.getDate()+'</b></th>';}).join('');
   const rows=drivers.map(d=>'<tr><th class="res-name">'+arcEsc(d.name)+'</th>'+days.map(dt=>{
@@ -3659,7 +3675,7 @@ function renderDriverSchedule(){
     return '<td><button class="res-cell" style="background:'+bg+'" onclick="drvOpenDay(\''+d.id+'\',\''+ds+'\')" title="'+(trips.map(b=>b.event).join(', ')||'Смена / выходной')+'">'+label+'</button></td>';
   }).join('')+'</tr>').join('');
   const pending=DRIVERS.reduce((n,d)=>n+Object.values(drvDayOffs[d.id]||{}).filter(v=>v==='pending').length,0);
-  return '<div class="res-schedule"><div class="res-nav"><button class="btn btn-secondary btn-sm" onclick="schViewMonth=new Date(schViewMonth.getFullYear(),schViewMonth.getMonth()-1,1);renderPage()">‹</button><b>'+MN[schViewMonth.getMonth()]+' '+schViewMonth.getFullYear()+'</b><button class="btn btn-secondary btn-sm" onclick="schViewMonth=new Date(schViewMonth.getFullYear(),schViewMonth.getMonth()+1,1);renderPage()">›</button><button class="btn btn-secondary btn-sm" onclick="schViewMonth=new Date();renderPage()">Сегодня</button>'+(pending&&canManageDrv()?'<span class="badge">'+pending+' запросов выходных</span>':'')+'</div><div class="res-table-wrap"><table class="res-table"><thead><tr><th class="res-name">Водитель</th>'+header+'</tr></thead><tbody>'+rows+'</tbody></table></div><div class="t2 fs11 mt8">Клик по ячейке — смена, поездки и выходной. В — выходной, ? — запрос на подтверждение.</div></div>';
+  return '<div class="res-schedule"><div class="res-nav"><button class="btn btn-secondary btn-sm" onclick="moveSchedulePeriod(-1)">‹</button><b>'+MN[schViewMonth.getMonth()]+' '+schViewMonth.getFullYear()+'</b><button class="btn btn-secondary btn-sm" onclick="moveSchedulePeriod(1)">›</button><button class="btn btn-secondary btn-sm" onclick="window.opWeekOffset=0;schViewMonth=new Date();renderPage()">Сегодня</button>'+(pending&&canManageDrv()?'<span class="badge">'+pending+' запросов выходных</span>':'')+'</div><div class="res-table-wrap"><table class="res-table"><thead><tr><th class="res-name">Водитель</th>'+header+'</tr></thead><tbody>'+rows+'</tbody></table></div><div class="t2 fs11 mt8">Клик по ячейке — смена, поездки и выходной. В — выходной, ? — запрос на подтверждение.</div></div>';
 }
 function drvOpenDay(did,ds){
   const d=DRIVERS.find(x=>x.id===did); if(!d) return;
@@ -3714,7 +3730,7 @@ function drvRequestOff(did,ds){
 const techShifts={};
 function techRoster(){return currentUser.role==='комплектовщик'?DEMO_USERS.filter(u=>u.id===currentUser.id):DEMO_USERS.filter(u=>u.role==='комплектовщик');}
 function renderTechSchedule(){
- const days=getMonthDays(schViewMonth),people=techRoster(),MN=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'],WD=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
+ const days=getResponsiveScheduleDays(),people=techRoster(),MN=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'],WD=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
  const header=days.map(d=>'<th><span>'+WD[(d.getDay()+6)%7]+'</span><b>'+d.getDate()+'</b></th>').join('');
  const rows=people.map(u=>'<tr><th class="res-name">'+arcEsc(u.name)+'</th>'+days.map(dt=>{
   const ds=dt.getFullYear()+'-'+p2(dt.getMonth()+1)+'-'+p2(dt.getDate()),sh=(techShifts[u.id]||{})[ds];
@@ -3747,7 +3763,7 @@ function renderOpSchedule(){
   const now=new Date();
   const year=schViewMonth.getFullYear();
   const month=schViewMonth.getMonth();
-  const allMonthDays=getMonthDays(schViewMonth); const opMobileWeek=window.matchMedia&&window.matchMedia('(max-width: 768px)').matches; const opWeekBase=new Date(); opWeekBase.setDate(opWeekBase.getDate()-((opWeekBase.getDay()+6)%7)+(window.opWeekOffset||0)*7); const opWeekDays=Array.from({length:7},(_,i)=>{const d=new Date(opWeekBase);d.setDate(d.getDate()+i);return d;}); const monthDays=opMobileWeek?opWeekDays:allMonthDays;
+  const opMobileWeek=isMobileSchedule(); const monthDays=getResponsiveScheduleDays(); const opWeekDays=monthDays;
   const MN=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
   const WDshort=['Вс','Пн','Вт','Ср','Чт','Пт','Сб'];
 
