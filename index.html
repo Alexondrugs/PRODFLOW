@@ -3675,7 +3675,7 @@ function renderDriverSchedule(){
     return '<td><button class="res-cell" style="background:'+bg+'" onclick="drvOpenDay(\''+d.id+'\',\''+ds+'\')" title="'+(trips.map(b=>b.event).join(', ')||'Смена / выходной')+'">'+label+'</button></td>';
   }).join('')+'</tr>').join('');
   const pending=DRIVERS.reduce((n,d)=>n+Object.values(drvDayOffs[d.id]||{}).filter(v=>v==='pending').length,0);
-  return '<div class="res-schedule"><div class="res-nav"><button class="btn btn-secondary btn-sm" onclick="moveSchedulePeriod(-1)">‹</button><b>'+MN[schViewMonth.getMonth()]+' '+schViewMonth.getFullYear()+'</b><button class="btn btn-secondary btn-sm" onclick="moveSchedulePeriod(1)">›</button><button class="btn btn-secondary btn-sm" onclick="window.opWeekOffset=0;schViewMonth=new Date();renderPage()">Сегодня</button>'+(pending&&canManageDrv()?'<span class="badge">'+pending+' запросов выходных</span>':'')+'</div><div class="res-table-wrap"><table class="res-table"><thead><tr><th class="res-name">Водитель</th>'+header+'</tr></thead><tbody>'+rows+'</tbody></table></div><div class="t2 fs11 mt8">Клик по ячейке — смена, поездки и выходной. В — выходной, ? — запрос на подтверждение.</div></div>';
+  return '<div class="res-schedule"><div class="res-nav"><button class="btn btn-secondary btn-sm" onclick="moveSchedulePeriod(-1)">‹</button><b>'+schedulePeriodLabel()+'</b><button class="btn btn-secondary btn-sm" onclick="moveSchedulePeriod(1)">›</button><button class="btn btn-secondary btn-sm" onclick="window.opWeekOffset=0;schViewMonth=new Date();renderPage()">Сегодня</button>'+(pending&&canManageDrv()?'<span class="badge">'+pending+' запросов выходных</span>':'')+'</div><div class="res-table-wrap"><table class="res-table"><thead><tr><th class="res-name">Водитель</th>'+header+'</tr></thead><tbody>'+rows+'</tbody></table></div><div class="t2 fs11 mt8">Клик по ячейке — смена, поездки и выходной. В — выходной, ? — запрос на подтверждение.</div></div>';
 }
 function drvOpenDay(did,ds){
   const d=DRIVERS.find(x=>x.id===did); if(!d) return;
@@ -3737,7 +3737,7 @@ function renderTechSchedule(){
   const jobs=bookings.filter(b=>b.date===ds&&((b.techUserIds||[]).includes(u.id)||(b.kit&&b.kit.assigneeId===u.id)));
   return '<td><button class="res-cell" style="background:'+(jobs.length?'var(--ambB)':sh?'var(--tealB)':'transparent')+'" onclick="techOpenDay(\''+u.id+'\',\''+ds+'\')">'+(jobs.length?'● '+jobs.length:sh?(sh.start+'–'+sh.end):'·')+'</button></td>';
  }).join('')+'</tr>').join('');
- return '<div class="res-schedule"><div class="res-nav"><button class="btn btn-secondary btn-sm" onclick="schViewMonth=new Date(schViewMonth.getFullYear(),schViewMonth.getMonth()-1,1);renderPage()">‹</button><b>'+MN[schViewMonth.getMonth()]+' '+schViewMonth.getFullYear()+'</b><button class="btn btn-secondary btn-sm" onclick="schViewMonth=new Date(schViewMonth.getFullYear(),schViewMonth.getMonth()+1,1);renderPage()">›</button><button class="btn btn-secondary btn-sm" onclick="schViewMonth=new Date();renderPage()">Сегодня</button></div><div class="res-table-wrap"><table class="res-table"><thead><tr><th class="res-name">Комплектовщик</th>'+header+'</tr></thead><tbody>'+(rows||'<tr><td colspan="'+(days.length+1)+'" class="t2">Сотрудники технической службы пока не добавлены</td></tr>')+'</tbody></table></div><div class="t2 fs11 mt8">Клик по дню — установить рабочую смену или посмотреть назначенные задачи.</div></div>';
+ return '<div class="res-schedule"><div class="res-nav"><button class="btn btn-secondary btn-sm" onclick="moveSchedulePeriod(-1)">‹</button><b>'+MN[schViewMonth.getMonth()]+' '+schViewMonth.getFullYear()+'</b><button class="btn btn-secondary btn-sm" onclick="moveSchedulePeriod(1)">›</button><button class="btn btn-secondary btn-sm" onclick="window.opWeekOffset=0;schViewMonth=new Date();renderPage()">Сегодня</button></div><div class="res-table-wrap"><table class="res-table"><thead><tr><th class="res-name">Комплектовщик</th>'+header+'</tr></thead><tbody>'+(rows||'<tr><td colspan="'+(days.length+1)+'" class="t2">Сотрудники технической службы пока не добавлены</td></tr>')+'</tbody></table></div><div class="t2 fs11 mt8">Клик по дню — установить рабочую смену или посмотреть назначенные задачи.</div></div>';
 }
 function techOpenDay(uid,ds){
  const u=DEMO_USERS.find(x=>x.id===uid);if(!u)return;
@@ -5468,7 +5468,7 @@ function openEditUserModal(id, type='user'){
     </div>`,420);
 }
 
-async function saveEditUser(uid){
+async async function saveEditUser(uid){
   if(deny(isFullAccess(currentUser.role)))return;
   const u=DEMO_USERS.find(x=>x.id===uid);if(!u)return;
   const newRole=document.getElementById('eu-role')?document.getElementById('eu-role').value:u.role;
