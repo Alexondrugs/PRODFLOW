@@ -4668,6 +4668,8 @@ function renderReportsMain(){
   const todo=scopedTasks.filter(t=>t.status==='todo').length;
   const barOps=OPERATORS.map(op=>({name:op.name.split(' ')[0],count:scopedBookings.filter(b=>bkHasOp(b,op.id)).length}));
   const maxB=Math.max(...barOps.map(b=>b.count),1);
+  const kpiPeople=DEMO_USERS.filter(u=>u.role!=='admin_head'&&u.role!=='creator');
+  const kpiRows=kpiPeople.map(u=>{const own=scopedTasks.filter(t=>String(t.assignee||t.assigneeId||'')===String(u.id));const finished=own.filter(t=>t.status==='done');const onTime=finished.filter(t=>!t.due||String(t.due)>=String((t.completedAt||t.doneAt||TODAY).slice(0,10)));const shoots=scopedBookings.filter(b=>bkHasOp(b,u.id)||(String(b.driverId||'')===String(u.id))||(b.techUserIds||[]).map(String).includes(String(u.id))||(String(b.producerId||b.createdBy||'')===String(u.id)));return {u,assigned:own.length,done:finished.length,onTime:finished.length?Math.round(onTime.length/finished.length*100):null,shoots:shoots.length};});
 
   return`
   ${scopeLabel?`<div class="info-box info-box-acc mb16 fs12">${ico('info',14,'var(--acc)')} <span style="margin-left:6px">${scopeLabel}</span></div>`:''}
@@ -4703,7 +4705,8 @@ function renderReportsMain(){
         <div class="mono fw800" style="font-size:24px;color:var(--teal)">${scopedTasks.length?Math.round(doneT/scopedTasks.length*100):0}%</div>
       </div>
     </div>
-  </div>`;
+  </div>
+  <div class="card p18 mt16"><div class="flex items-center justify-between mb12" style="gap:10px;flex-wrap:wrap"><div class="fw700 fs14">KPI сотрудников</div><span class="t2 fs11">По задачам и участию в съёмках · руководитель администрации исключён</span></div><div style="overflow-x:auto"><table class="grid-table"><thead><tr><th>Сотрудник</th><th>Должность</th><th>Задач</th><th>Выполнено</th><th>В срок</th><th>Съёмок</th></tr></thead><tbody>${kpiRows.map(r=>`<tr><td><b>${arcEsc(r.u.name)}</b></td><td>${arcEsc(ROLE_LABELS[r.u.role]||r.u.role)}</td><td class="mono">${r.assigned}</td><td class="mono">${r.done}</td><td class="mono">${r.onTime===null?'—':r.onTime+'%'}</td><td class="mono">${r.shoots}</td></tr>`).join('')}</tbody></table></div><div class="t2 fs11 mt8">Показатели рассчитываются по назначенным задачам и найденным связям с заявками. Для достоверного KPI нужно фиксировать исполнителя, даты фактического завершения и причину отмены в каждой записи.</div></div>`;
 }
 
 // SETTINGS
