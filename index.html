@@ -7510,6 +7510,7 @@ function prodAuthUi(){
   document.getElementById('pf-submit').onclick=prodAuthSubmit;
   document.getElementById('pf-signup').onclick=prodAuthSignUp;
   document.getElementById('pf-reset').onclick=prodAuthReset;
+  document.getElementById('pf-role').addEventListener('change',e=>{e.target.dataset.userChanged='1';});
   document.getElementById('pf-password').addEventListener('keydown',e=>{if(e.key==='Enter')prodAuthSubmit();});
 }
 function prodAuthError(msg){const e=document.getElementById('pf-error');if(e)e.textContent=msg||'';}
@@ -7589,8 +7590,17 @@ async function prodStartSession(session){
     if(mem.error||!mem.data){prodSessionLoading=false;throw mem.error||new Error('Организация создана, но членство не найдено. Обновите страницу и войдите снова.');}
   }
   prodOrgId=mem.data.organization_id;prodOrgRole=mem.data.role;
-  // Не перезаписываем роль владельца значением select при каждом входе:
-  // роль фиксируется один раз при создании организации в create_initial_organization().
+  // Существующую должность владельца меняем только по явному действию пользователя в select.
+  const roleSelect=document.getElementById('pf-role');
+  if(prodOrgRole==='owner'&&roleSelect?.dataset.userChanged==='1'){
+    const chosenRole=roleSelect.value;
+    if(chosenRole&&chosenRole!==prodProfile.app_role){
+      const roleUpdate=await prodSb.rpc('update_organization_owner_role',{selected_app_role:chosenRole});
+      if(roleUpdate.error){prodSessionLoading=false;throw roleUpdate.error;}
+      prodProfile={...prodProfile,app_role:chosenRole};
+    }
+    delete roleSelect.dataset.userChanged;
+  }
   const legacy=prodProfile.legacy_user_id;
   let user=legacy?DEMO_USERS.find(x=>x.id===legacy):null;
   if(!user){user={id:legacy||session.user.id,name:prodProfile.display_name||session.user.email,role:prodProfile.app_role||'member',email:session.user.email,color:'#7C8DA5',init:(prodProfile.display_name||session.user.email||'U').slice(0,2).toUpperCase()};DEMO_USERS.push(user);}
