@@ -708,6 +708,55 @@ html[data-theme="light"] .mv-step.cur i{background:rgba(255,255,255,.2);}
 #prodflow-auth .auth-logo{font-size:12px;letter-spacing:2px;color:#f15b2a;font-weight:800;margin-bottom:20px}
 #prodflow-invite-btn{border:1px solid var(--border);background:var(--bg2);color:var(--t1);border-radius:8px;padding:6px 10px;font-size:11px;cursor:pointer;margin-left:8px}
 #sidebar .role-dropdown{display:none!important}
+
+/* ─── MODULE REFINEMENTS: production workspace ─── */
+.kanban-board-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:14px!important}
+.kanban-col{min-width:0;overflow:hidden}
+.kanban-head{position:sticky;top:0;background:var(--bg1);z-index:2;min-height:44px}
+.kanban-body{gap:9px}
+.task-card{padding:13px;border-radius:10px}
+.task-card:hover{transform:translateY(-1px);box-shadow:0 6px 18px rgba(0,0,0,.14)}
+.cal-grid{gap:4px}
+.cal-cell{min-width:0;min-height:86px;padding:7px;border:1px solid var(--borderS);background:var(--bg1)}
+.cal-cell.today{border-color:var(--acc)}
+.cal-cell.selected{box-shadow:inset 0 0 0 1px var(--acc)}
+.cal-dot{font-size:10px;line-height:1.35;padding:2px 4px;margin-top:3px}
+.bk-row{border-radius:12px;margin-bottom:8px}
+.bk-main{padding:14px 16px}
+.bk-actions{padding:12px}
+.prog-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+.team-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.grid-table{table-layout:auto}
+.grid-table th{position:sticky;top:0;z-index:1}
+#arc-list{display:flex;flex-direction:column;gap:9px}
+#chat-layout{min-width:0}
+#chat-sidebar,#chat-window{min-width:0}
+#chat-window{overflow:hidden}
+#chat-messages{overflow-y:auto;overscroll-behavior:contain}
+.admin-table-wrap{overflow-x:auto;max-width:100%}
+@media(max-width:768px){
+ .kanban-board-grid{grid-template-columns:minmax(0,1fr)!important;gap:10px!important}
+ .kanban-col{min-height:0}
+ .kanban-head{position:static}
+ .task-card{padding:11px}
+ .cal-grid{gap:2px}
+ .cal-cell{min-height:58px;padding:3px;border-radius:5px}
+ .cal-dot{font-size:8px;padding:1px 2px}
+ .bk-row{display:flex;flex-wrap:wrap}
+ .bk-slug{width:34px}
+ .bk-main{padding:10px;min-width:0}
+ .bk-actions{flex-wrap:wrap}
+ .prog-grid,.team-grid{grid-template-columns:minmax(0,1fr)!important}
+ .grid-table{min-width:620px}
+ #content .card{min-width:0}
+}
+@media(min-width:769px) and (max-width:1120px){
+ .kanban-board-grid{gap:8px!important}
+ .kanban-body{padding:7px}
+ .task-card{padding:9px}
+ .prog-grid,.team-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
 </style>
 <script>try{var _t=localStorage.getItem("prodflow-theme");if(_t==="light"||_t==="dark")document.documentElement.setAttribute("data-theme",_t)}catch(e){}</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
