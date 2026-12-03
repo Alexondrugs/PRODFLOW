@@ -82,6 +82,7 @@ begin
  limit 1;
  if v_target_id is null then raise exception 'Registered staff profile not found in this organization'; end if;
  if v_target_org_role='owner' and v_target_id<>(select auth.uid()) then raise exception 'Cannot change another organization owner role'; end if;
+ if v_target_org_role='admin' and v_actor_role<>'owner' then raise exception 'Only organization owner can change an administrator role'; end if;
  v_new_org_role:=case when p_app_role in ('director','gen_producer','admin_head','admin','creator') then 'admin' when p_app_role='producer' then 'producer' when p_app_role in ('manager','member') then 'member' else 'viewer' end;
  update public.profiles set app_role=p_app_role where id=v_target_id;
  update public.organization_members set role=v_new_org_role where organization_id=v_org and user_id=v_target_id and role<>'owner';
