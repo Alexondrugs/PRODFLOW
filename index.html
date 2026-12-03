@@ -5551,7 +5551,7 @@ function openEditUserModal(id, type='user'){
     </div>`,420);
 }
 
-async async function saveEditUser(uid){
+async function saveEditUser(uid){
   if(deny(isFullAccess(currentUser.role)))return;
   const u=DEMO_USERS.find(x=>x.id===uid);if(!u)return;
   const newRole=document.getElementById('eu-role')?document.getElementById('eu-role').value:u.role;
