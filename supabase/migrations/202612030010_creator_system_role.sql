@@ -25,3 +25,40 @@ end;
 $$;
 revoke all on function public.create_staff_invite(text,text,text) from public,anon;
 grant execute on function public.create_staff_invite(text,text,text) to authenticated;
+
+-- A claimed creator invitation gets application admin membership so protected
+-- production data remains accessible under the existing organization RLS model.
+create or replace function public.claim_staff_invite(p_token text)
+returns jsonb language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_inv public.production_staff_invites%rowtype;
+  v_email text;
+  v_org_role text;
+begin
+  if auth.uid() is null then raise exception 'Authentication required'; end if;
+  select lower(email) into v_email from auth.users where id=auth.uid();
+  select * into v_inv
+  from public.production_staff_invites
+  where token_hash=encode(extensions.digest(p_token,'sha256'),'hex')
+    and lower(email)=v_email and claimed_at is null and expires_at>now()
+  for update;
+  if not found then raise exception 'Invitation is invalid, expired, or belongs to another email'; end if;
+  v_org_role := case
+    when v_inv.app_role in ('director','gen_producer','admin_head','admin','creator') then 'admin'
+    when v_inv.app_role='producer' then 'producer'
+    when v_inv.app_role in ('manager','member') then 'member'
+    else 'viewer'
+  end;
+  insert into public.organization_members(organization_id,user_id,role)
+  values(v_inv.organization_id,auth.uid(),v_org_role)
+  on conflict do nothing;
+  insert into public.profiles(id,display_name,app_role,legacy_user_id)
+  values(auth.uid(),coalesce(v_email,''),v_inv.app_role,v_inv.legacy_user_id)
+  on conflict(id) do update set app_role=excluded.app_role,legacy_user_id=excluded.legacy_user_id;
+  update public.production_staff_invites set claimed_by=auth.uid(),claimed_at=now() where id=v_inv.id;
+  return jsonb_build_object('organization_id',v_inv.organization_id,'app_role',v_inv.app_role,'legacy_user_id',v_inv.legacy_user_id);
+end;
+$$;
+revoke all on function public.claim_staff_invite(text) from public,anon;
+grant execute on function public.claim_staff_invite(text) to authenticated;
