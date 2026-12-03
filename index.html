@@ -769,18 +769,29 @@ function isFullAccess(r){ return r==='admin'||r==='admin_head'||isDirLike(r); }
 // Роли «Руководитель», «Директор», «Администратор», «Руководитель администрации» назначает только создатель системы
 const CREATOR_ONLY_ROLES=['director','gen_producer','creator','gen_producer','creator','admin','admin_head','manager'];
 // Режим создателя — отдельный повышенный режим владельца организации.
-const creatorModeOn={};
+const creatorModeOn={}, creatorBaseRole={};
 function isCreatorMode(uid){
   const u=DEMO_USERS.find(x=>String(x.id)===String(uid));
   if(!u) return false;
-  if(u.role==='creator') return creatorModeOn[uid]!==false;
-  return isCreator(uid)&&creatorModeOn[uid]===true;
+  return creatorModeOn[uid]===true;
 }
-function canToggleCreatorMode(uid){ return isCreator(uid); }
+function canToggleCreatorMode(uid){
+  const u=DEMO_USERS.find(x=>String(x.id)===String(uid));
+  return !!u&&(u.role==='creator'||(String(uid)===String(currentUser?.id)&&prodOrgRole==='owner')||creatorBaseRole[uid]!==undefined);
+}
 function toggleCreatorMode(){
-  if(!canToggleCreatorMode(currentUser.id)) return;
-  creatorModeOn[currentUser.id]=!isCreatorMode(currentUser.id);
-  toast(isCreatorMode(currentUser.id)?'Режим создателя включён':'Режим создателя выключен','info');
+  const uid=currentUser.id;
+  if(!canToggleCreatorMode(uid)) return;
+  if(isCreatorMode(uid)){
+    currentUser.role=creatorBaseRole[uid]||prodProfile?.app_role||'director';
+    delete creatorBaseRole[uid];
+    creatorModeOn[uid]=false;
+  }else{
+    creatorBaseRole[uid]=currentUser.role;
+    creatorModeOn[uid]=true;
+    currentUser.role='creator';
+  }
+  toast(isCreatorMode(uid)?'Режим создателя включён':'Возвращён обычный режим: '+(ROLE_LABELS[currentUser.role]||currentUser.role),'info');
   renderModeChip();
   renderNav();
   renderPage();
@@ -2235,26 +2246,25 @@ function movePill(){
 }
 
 function renderRoleSw(){
-  document.getElementById('role-sw').innerHTML=`
-    ${showRoleDropdown?`<div class="role-dropdown">
-      <div class="fs11 t2 mb8" style="padding:4px 8px;text-transform:uppercase;letter-spacing:.5px">Демо — сменить роль</div>
-      ${DEMO_USERS.map(u=>`<button class="role-opt${u.id===currentUser.id?' cur':''}" onclick="switchUser('${u.id}')">
-        ${ava(u,28)}<div><div class="fw600 fs13">${u.name}</div><div class="fs11 t2">${ROLE_LABELS[u.role]}</div></div>
-      </button>`).join('')}
-      <div style="border-top:1px solid var(--borderS);margin-top:6px;padding-top:6px">
-        <button class="role-opt" onclick="showRoleDropdown=false;renderRoleSw();openRegistrationModal()">
-          <div style="width:28px;height:28px;border-radius:50%;background:var(--accB);display:flex;align-items:center;justify-content:center;color:var(--acc)">${ico('plus',14,'var(--acc)')}</div>
-          <div><div class="fw600 fs13">Регистрация</div><div class="fs11 t2">Подать заявку на доступ</div></div>
-        </button>
-      </div>
-    </div>`:''}
-    <button class="role-btn" onclick="toggleRoleDropdown();event.stopPropagation()">
+  const host=document.getElementById('role-sw'); if(!host)return;
+  if(prodAuthUser){
+    host.innerHTML=`<div class="role-btn" style="cursor:default">
       ${ava(currentUser,32)}
       <div style="flex:1;min-width:0">
         <div class="role-name">${currentUser.name}</div>
-        <div class="role-label">${ROLE_LABELS[currentUser.role]}</div>
+        <div class="role-label">${ROLE_LABELS[currentUser.role]||currentUser.role}</div>
       </div>
-      ${ICONS.chevD||''}
+      <span title="Роль назначена в профиле организации" style="color:var(--teal);font-size:11px">${ico('shield-check',15)}</span>
+    </div>`;
+    return;
+  }
+  host.innerHTML=`
+    ${showRoleDropdown?`<div class="role-dropdown">
+      <div class="fs11 t2 mb8" style="padding:4px 8px;text-transform:uppercase;letter-spacing:.5px">Демо — сменить роль</div>
+      ${DEMO_USERS.map(u=>`<button class="role-opt${u.id===currentUser.id?' cur':''}" onclick="switchUser('${u.id}')">${ava(u,28)}<div><div class="fw600 fs13">${u.name}</div><div class="fs11 t2">${ROLE_LABELS[u.role]}</div></div></button>`).join('')}
+    </div>`:''}
+    <button class="role-btn" onclick="toggleRoleDropdown();event.stopPropagation()">
+      ${ava(currentUser,32)}<div style="flex:1;min-width:0"><div class="role-name">${currentUser.name}</div><div class="role-label">${ROLE_LABELS[currentUser.role]}</div></div>${ICONS.chevD||''}
     </button>`;
 }
 
