@@ -5813,14 +5813,15 @@ function taskVisibleToMe(t){
   if(t.pilotId){ const p=PROJECTS.find(x=>x.id===t.pilotId); return canSeePilot(p); }
   return getVisibleTasks().some(x=>x.id===t.id);
 }
-function taskShoot(t){ return t?bookings.find(b=>b.taskId===t.id)||null:null; }
+function taskShoots(t){ return t?bookings.filter(b=>b.taskId===t.id&&b.status!=='cancelled'&&!b.archived).sort((a,b)=>a.date.localeCompare(b.date)):[]; }
+function taskShoot(t){ return taskShoots(t)[0]||null; }
 function taskShootDate(t){ const b=taskShoot(t); return b?b.date:null; }
 function taskChoicesHtml(){
   const opts=bookingTaskOptions();
   return `<option value="">— без задачи —</option>`+opts.map(t=>`<option value="${t.id}">${arcEsc(t.title)}${t.pilotId?' · пилот':''}</option>`).join('');
 }
 function bookingTaskOptions(){
-  return tasks.filter(t=>t.status!=='done'&&taskVisibleToMe(t)).sort((a,b)=>a.title.localeCompare(b.title,'ru'));
+  return tasks.filter(t=>!['done','completed','closed','archived'].includes(String(t.status||'').toLowerCase())&&!t.doneAt&&!t.archived&&taskVisibleToMe(t)).sort((a,b)=>a.title.localeCompare(b.title,'ru'));
 }
 
 function canEditSubs(t){ return !!t&&(t.assignedBy===currentUser.id||t.assignee===currentUser.id||isFullAccess(currentUser.role)); }
@@ -7073,6 +7074,7 @@ function openEditBookingModal(bkId){
     </div>
     <div class="field"><label class="field-label">Тема</label>
       <input class="inp" id="eb-topic" value="${b.topic||''}"></div>
+    <div class="field"><label class="field-label">Задача</label><select class="inp" id="eb-task"><option value="">— без задачи —</option>${bookingTaskOptions().map(t=>`<option value="${t.id}"${b.taskId===t.id?' selected':''}>${arcEsc(t.title)}${t.pilotId?' · пилот':''}</option>`).join('')}</select><div class="t2 fs11 mt4">Завершённые задачи не отображаются. К одной задаче можно привязать несколько заявок и съёмок.</div></div>
     <div class="field"><label class="field-label">Состав группы</label>${groupPickerHtml('eb',b.groupList,b.groupList?'':(b.group||''))}</div>
     <div class="flex gap8 justify-end mt12">
       <button class="btn btn-secondary" onclick="closeModal()">Отмена</button>
@@ -7108,7 +7110,7 @@ function saveEditBooking(bkId){
     if(b.id!==bkId) return b;
     const nb={...b,date,depTime:gv('eb-dep')||b.depTime,motorS:ms||b.motorS,motorE:me||b.motorE,
       address:gv('eb-addr')||b.address,location:gv('eb-loc')||b.location,event:gv('eb-evt')||b.event,
-      topic:gv('eb-topic')||b.topic,group:groupToStr(readGroup('eb')),groupList:readGroup('eb'),title:slug,programId:prog?prog.id:b.programId,operatorId:newOp,needCar:car,transportNote:car?(b.transportNote||'Нужна машина'):''};
+      topic:gv('eb-topic')||b.topic,taskId:gv('eb-task')||null,group:groupToStr(readGroup('eb')),groupList:readGroup('eb'),title:slug,programId:prog?prog.id:b.programId,operatorId:newOp,needCar:car,transportNote:car?(b.transportNote||'Нужна машина'):''};
     if(opChanged){ nb.opStatus=newOp?'pending':'none'; nb.status='awaiting_operator'; }
     else if(reconfirm){ nb.opStatus=newOp?'pending':'none'; nb.extraOps=(nb.extraOps||[]).map(x=>({...x,opStatus:'pending'})); nb.status='awaiting_operator'; }
     return nb;
