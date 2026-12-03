@@ -5468,11 +5468,16 @@ function openEditUserModal(id, type='user'){
     </div>`,420);
 }
 
-function saveEditUser(uid){
+async function saveEditUser(uid){
   if(deny(isFullAccess(currentUser.role)))return;
   const u=DEMO_USERS.find(x=>x.id===uid);if(!u)return;
   const newRole=document.getElementById('eu-role')?document.getElementById('eu-role').value:u.role;
-  if(newRole!==u.role&&!canAssignRole(currentUser.id,newRole)){toast('Эту роль могут назначить директор, генеральный продюсер, руководитель администрации или создатель','error');return;}
+  if(newRole!==u.role&&!canAssignRole(currentUser.id,newRole)){toast('Недостаточно прав для назначения этой роли','error');return;}
+  if(newRole!==u.role&&prodOrgId&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(uid)){
+    const roleSave=await prodSb.rpc('update_staff_app_role',{p_target:uid,p_app_role:newRole});
+    if(roleSave.error){toast('Роль не сохранена: '+roleSave.error.message,'error');return;}
+    if(uid===currentUser.id&&prodProfile)prodProfile={...prodProfile,app_role:newRole};
+  } else if(newRole==='creator'&&prodOrgId){toast('Назначение системной роли возможно только зарегистрированному сотруднику организации','error');return;}
   u.name=document.getElementById('eu-name')?.value.trim()||u.name;
   u.phone=document.getElementById('eu-phone')?.value.trim()||u.phone;
   u.email=document.getElementById('eu-email')?.value.trim()||u.email;
