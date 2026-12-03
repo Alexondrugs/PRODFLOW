@@ -47,7 +47,7 @@ begin
  if old.status is distinct from new.status then
   v_changes:=v_changes||jsonb_build_object('status',jsonb_build_object('from',old.status,'to',new.status));
   if new.status='done' then
-   new.completed_at:=coalesce(new.completed_at,now()); new.completed_by:=v_actor; v_event:='completed';
+   new.completed_at:=now(); new.completed_by:=v_actor; v_event:='completed';
   elsif old.status='done' then
    new.completed_at:=null; new.completed_by:=null; v_event:='reopened';
   elsif new.status in ('cancelled','canceled') then
