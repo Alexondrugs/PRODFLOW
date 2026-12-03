@@ -7626,7 +7626,7 @@ initActLog();
 // ============ PRODFLOW CLOUD / SUPABASE ============
 const PROD_SB_URL='https://lyxmcxthntrrlhccjtzt.supabase.co';
 const PROD_SB_KEY='sb_publishable_59Amx8-mxpSTBKd2SZOjgA_ht1n4c_1';
-const prodSb=window.supabase.createClient(PROD_SB_URL,PROD_SB_KEY);
+let prodSb=null;
 let prodAuthUser=null, prodOrgId=null, prodOrgRole=null, prodProfile=null, prodSyncBusy=false, prodSessionLoading=false, prodSyncTimer=null;
 function prodEsc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function prodAuthUi(){
@@ -7815,7 +7815,44 @@ const _prodSaveNewBooking=saveNewBooking;saveNewBooking=function(){const n=booki
 const _prodSaveEditBooking=saveEditBooking;saveEditBooking=function(id){_prodSaveEditBooking(id);prodPersistBookings();};
 const _prodCancelBooking=confirmCancelBooking;confirmCancelBooking=function(id){_prodCancelBooking(id);prodPersistBookings();};
 
-initProdflowAuth();
+async function prodLoadSupabaseSdk(){
+  if(window.supabase?.createClient)return;
+  const sources=[
+    'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2',
+    'https://unpkg.com/@supabase/supabase-js@2'
+  ];
+  let lastError=null;
+  for(const src of sources){
+    try{
+      await new Promise((resolve,reject)=>{
+        const script=document.createElement('script');
+        script.src=src;
+        script.async=true;
+        script.onload=()=>window.supabase?.createClient?resolve():reject(new Error('SDK загружен, но createClient недоступен'));
+        script.onerror=()=>reject(new Error('Не удалось загрузить '+src));
+        document.head.appendChild(script);
+      });
+      if(window.supabase?.createClient)return;
+    }catch(e){lastError=e;}
+  }
+  throw new Error('Не удалось загрузить библиотеку Supabase. Проверьте доступ к CDN и интернет-соединение. '+(lastError?.message||''));
+}
+async function prodBootstrap(){
+  try{
+    await prodLoadSupabaseSdk();
+    prodSb=window.supabase.createClient(PROD_SB_URL,PROD_SB_KEY);
+    await initProdflowAuth();
+  }catch(e){
+    console.error('PRODFLOW startup error:',e);
+    prodAuthUi();
+    const app=document.getElementById('app');
+    if(app)app.style.display='none';
+    const gate=document.getElementById('prodflow-auth');
+    if(gate)gate.style.display='flex';
+    prodAuthError('Не удалось запустить PRODFLOW: '+(e.message||'неизвестная ошибка')+'. Обновите страницу после восстановления соединения.');
+  }
+}
+prodBootstrap();
 </script>
 </body>
 </html>
