@@ -757,6 +757,41 @@ html[data-theme="light"] .mv-step.cur i{background:rgba(255,255,255,.2);}
  .prog-grid,.team-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 
+
+/* ─── PAGE-SPECIFIC VISUAL SYSTEM (dashboard intentionally unchanged) ─── */
+.page-projects #proj-list>.card{position:relative;overflow:hidden;padding:18px}
+.page-projects #proj-list>.card:after{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--acc);opacity:.65}
+.page-projects #proj-list .progress-bar{height:6px}
+.page-programs .card{transition:transform .16s,border-color .16s}
+.page-programs .card:hover{transform:translateY(-2px);border-color:var(--border)}
+.page-tasks .kanban-board-grid{align-items:stretch}
+.page-tasks .kanban-col{box-shadow:0 2px 12px rgba(0,0,0,.08)}
+.page-tasks .kanban-head{padding:13px 14px}
+.page-tasks .task-card{border-left:2px solid var(--border)}
+.page-calendar #cal-layout-grid>.card:first-child{box-shadow:0 8px 26px rgba(0,0,0,.12)}
+.page-calendar #cal-layout-grid>.card:last-child{position:sticky;top:10px}
+.page-bookings .bk-row{box-shadow:0 2px 10px rgba(0,0,0,.08)}
+.page-bookings .bk-row:hover{border-color:var(--acc)}
+.page-team .plist{box-shadow:0 4px 18px rgba(0,0,0,.08)}
+.page-team .prow:not(.phead){min-height:58px}
+.page-equipment .card{box-shadow:0 3px 14px rgba(0,0,0,.08)}
+.page-archive #arc-list>.card,.page-archive #arc-list>.bk-row{border-radius:11px}
+.page-reports .grid-3>.card{position:relative;overflow:hidden}
+.page-reports .grid-3>.card:after{content:'';position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--acc);opacity:.5}
+.page-reports .grid-table tbody tr:hover td{background:var(--bg2)}
+.page-chat #chat-layout{box-shadow:0 8px 28px rgba(0,0,0,.16)}
+.page-chat #chat-sidebar{background:linear-gradient(180deg,var(--bg1),var(--bg0))}
+.page-chat #chat-window{background:var(--bg0)}
+.page-admin .grid-table{min-width:680px}
+.page-admin .card{box-shadow:0 3px 14px rgba(0,0,0,.08)}
+@media(max-width:768px){
+ .page-calendar #cal-layout-grid>.card:last-child{position:static}
+ .page-reports .grid-3{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .page-chat #chat-layout{height:auto!important;min-height:calc(100vh - 130px)}
+ .page-chat #chat-sidebar{max-height:34vh}
+ .page-admin{overflow-x:hidden}
+}
+
 </style>
 <script>try{var _t=localStorage.getItem("prodflow-theme");if(_t==="light"||_t==="dark")document.documentElement.setAttribute("data-theme",_t)}catch(e){}</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -2385,7 +2420,7 @@ function renderPage(){
   const c=document.getElementById('content');
   c.innerHTML='';
   const pages={mindmap:renderMindmap,admin:renderAdmin,dashboard:renderDashboard,projects:renderProjects,programs:renderPrograms,chat:renderChat,tasks:renderTasks,calendar:renderCalendar,bookings:renderBookings,archive:renderArchive,equipment:renderEquipment,schedule:renderSchedule,team:renderTeam,reports:renderReports,settings:renderSettings};
-  if(pages[currentPage]) c.innerHTML=`<div class="anim">${pages[currentPage]()}</div>`;
+  if(pages[currentPage]) c.innerHTML=`<div class="anim page-${currentPage}">${pages[currentPage]()}</div>`;
   afterRender();
 }
 
